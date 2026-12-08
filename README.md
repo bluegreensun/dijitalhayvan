@@ -82,6 +82,17 @@ The save file is `save.json` in the app's user-data folder.
 3. Add its name in `src/game/i18n.js`.
 4. `npm run preview -- /tmp/sheet.png` to look at it, `npm test` to check it.
 
+Draw flat colours only: light (a warm highlight on top/left edges, a cool shadow on bottom/right edges) is added automatically in `src/game/sprite.js`.
+
+**Quality check (optional).** The repo includes the MIT-licensed [Pixel Art Studio](https://github.com/AnastasiyaW/codex-claude-code-config) skill in `.claude/skills/pixel-art-studio` (plus a reviewer agent in `.claude/agents`) for Claude Code users. To score sprites yourself (needs Python with Pillow and numpy):
+
+```bash
+node scripts/export-sprites.js /tmp/frames
+python3 .claude/skills/pixel-art-studio/scripts/quality_check.py /tmp/frames/cat-base.png --verbose
+```
+
+Its "pillow shading" warning fires on most outlined sprites; check it with your eyes before acting on it.
+
 Translations are welcome too: copy the `en` block in `src/game/i18n.js`.
 
 ## License

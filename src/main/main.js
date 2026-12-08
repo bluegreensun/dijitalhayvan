@@ -52,7 +52,6 @@ function createStage() {
     webPreferences: { preload, contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   stage.setAlwaysOnTop(true, 'floating');
-  stage.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   setIgnoreMouse(true);
   stage.loadFile(join(dir, '..', 'renderer', 'stage.html'));
   stage.on('closed', () => (stage = null));

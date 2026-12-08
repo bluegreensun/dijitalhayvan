@@ -64,6 +64,17 @@ npm start
 3. Adını `src/game/i18n.js`'e ekle.
 4. Görmek için `npm run preview -- /tmp/sheet.png`, kontrol için `npm test`.
 
+Sadece düz renk çiz: ışık (üst/sol kenarlarda sıcak parlaklık, alt/sağ kenarlarda serin gölge) `src/game/sprite.js` içinde otomatik eklenir.
+
+**Kalite kontrolü (isteğe bağlı).** Repoda Claude Code kullanıcıları için MIT lisanslı [Pixel Art Studio](https://github.com/AnastasiyaW/codex-claude-code-config) skill'i (`.claude/skills/pixel-art-studio`) ve bir reviewer agent'ı (`.claude/agents`) var. Sprite'ları kendin puanlamak için (Pillow ve numpy kurulu Python gerekir):
+
+```bash
+node scripts/export-sprites.js /tmp/frames
+python3 .claude/skills/pixel-art-studio/scripts/quality_check.py /tmp/frames/cat-base.png --verbose
+```
+
+"Pillow shading" uyarısı dış hatlı sprite'ların çoğunda çıkar; ona göre değişiklik yapmadan önce gözünle kontrol et.
+
 Çeviriler de memnuniyetle kabul edilir: `src/game/i18n.js` içindeki `en` bloğunu kopyala.
 
 ## Lisans

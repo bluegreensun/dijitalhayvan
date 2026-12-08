@@ -7,6 +7,8 @@
 //  - Extra frames are written as overrides: { rowIndex: 'replacement row' }.
 //    `step` = second walking/swimming frame, `flap` = wings-up frame.
 //  - `legRows` = how many rows at the bottom are legs (hidden while flying).
+//  - Draw flat colours: light and shadow are added by sprite.js. Letters listed
+//    in `flat` (small accents, stripes) are never shaded.
 //  - Sprites face RIGHT; the renderer mirrors them when walking left.
 
 const K = '#2a2320'; // outline used by every animal
@@ -14,6 +16,7 @@ const K = '#2a2320'; // outline used by every animal
 export const SPRITES = {
   cat: {
     palette: { k: K, o: '#f08a24', s: '#c8641a', w: '#fff4e6', p: '#f49a9a' },
+    flat: 'sp',
     base: [
       '.... .... ..k. ..k.',
       '.k.. .... .kok .kok',
@@ -67,9 +70,9 @@ export const SPRITES = {
       '.... .... .koo kook',
       '.... .... .koo wwwk',
       '.kkk kkkk kkow kkk.',
-      'kooo oooo ooow k...',
       'kwoo oooo ooow k...',
-      '.kkk oooo oooo k...',
+      'kwoo oooo ooow k...',
+      '.kkk ooww wwoo k...',
       '...k kdkk kkdk k...',
       '.... kdk. .kdk ....',
       '.... kkk. .kkk ....',
@@ -82,7 +85,7 @@ export const SPRITES = {
   },
 
   horse: {
-    palette: { k: K, o: '#9a6234', m: '#3b2412', h: '#1c1714' },
+    palette: { k: K, o: '#9a6234', m: '#3b2412', h: '#6b5a4e' },
     base: [
       '.... .... .... .k..',
       '.... .... ...k mok.',
@@ -109,6 +112,7 @@ export const SPRITES = {
 
   chicken: {
     palette: { k: K, w: '#ffffff', g: '#d9d9d9', r: '#e03c31', y: '#f5b82e' },
+    flat: 'ry',
     base: [
       '.... .... .r.r ....',
       '.... .... krrr k...',
@@ -118,7 +122,7 @@ export const SPRITES = {
       'kwwk kkkk kwww k...',
       'kwww wwww wwww k...',
       'kwww wggg gwww k...',
-      '.kww wgwg gwww k...',
+      '.kww wggg gwww k...',
       '..kw wwgg gwwk ....',
       '...k kkkk kk.. ....',
       '.... ..y. .y.. ....',
@@ -173,7 +177,7 @@ export const SPRITES = {
       '.... ..kg dggg k...',
       '.... .kgd dggg k...',
       '.... .kdd gggg k...',
-      '.... kddb gggk ....',
+      '.... kddd gggk ....',
       '...k bdgg gk.. ....',
       '..kb bkkk kk.. ....',
       '.kbk .... yy.. ....',
@@ -194,6 +198,7 @@ export const SPRITES = {
 
   bee: {
     palette: { k: K, y: '#f7d33a', w: '#d6f0ff' },
+    flat: 'yw', // stripes read better without shading
     base: [
       '.... .kk. .kk. ....',
       '.... kwwk kwwk ....',
