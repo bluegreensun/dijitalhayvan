@@ -2,7 +2,8 @@
 import { SPRITES, ITEMS } from '../game/sprites/animals.js';
 import { ANIMALS, modeFor, canChangeMode } from '../game/animals.js';
 import * as P from '../game/pet.js';
-import { createWorld, groundTop, dropFood, updateFoods } from '../game/world.js';
+import { createWorld, groundTop, foodRestY, dropFood, updateFoods } from '../game/world.js';
+import { tutorialAdvance, tutorialStep } from '../game/tutorial.js';
 import { decay, feed, cheer, isSad, RESTING_FACTOR } from '../game/needs.js';
 import { drawSprite } from './pixels.js';
 
@@ -12,8 +13,9 @@ const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
 const api = window.pets;
 
-const { save: loaded } = await api.invoke('stage:ready');
-let save = loaded;
+const ready = await api.invoke('stage:ready');
+let save = ready.save;
+let strings = ready.strings;
 const world = createWorld(innerWidth, innerHeight, save.mode, SCALE);
 let pet = P.createPet(save.active, world, innerWidth * 0.75);
 const particles = [];
@@ -77,15 +79,32 @@ function select(kind) {
   saveNow();
 }
 
-let pickMode = false;
-let pickTimer = null;
-function setPick(on) {
-  pickMode = on;
-  document.body.classList.toggle('pick', on);
-  clearTimeout(pickTimer);
-  if (on) pickTimer = setTimeout(() => setPick(false), 10000);
-  updateMouseCapture();
+// ---- tutorial ---------------------------------------------------------------------
+let menuStepFor = 0; // the last step ends by itself after a few seconds
+function tutorial(action) {
+  const next = tutorialAdvance(save.tutorial, action);
+  if (next === save.tutorial) return;
+  save.tutorial = next;
+  menuStepFor = 6;
+  if (action !== 'skip') floatItem('heart', pet.x, pet.y - pet.h - 8);
+  saveNow();
 }
+
+// ---- follow the mouse / keyboard control (positions and keys come from main) ---------
+let following = false;
+let cursor = null;
+let controlling = false;
+let hintFor = 0; // seconds to show the keyboard hint bubble
+api.on('follow', (on) => ((following = on), (cursor = null)));
+api.on('cursor', (c) => (cursor = c));
+api.on('control', (on) => ((controlling = on), (hintFor = on ? 4 : 0)));
+api.on('key', (key) => {
+  if (key === 'Left') P.commandStep(pet, world, -1);
+  if (key === 'Right') P.commandStep(pet, world, 1);
+  if (key === 'Up' || key === 'Space') P.commandJump(pet, world);
+  if (key === 'Down') P.commandDown(pet, world);
+});
+api.on('strings', (s) => (strings = s));
 
 api.on('select', select);
 api.on('cmd', ({ type, value }) => {
@@ -97,7 +116,8 @@ api.on('cmd', ({ type, value }) => {
     if (ANIMALS[pet.kind].canSwim && world.mode !== 'water' && canChangeMode(pet.kind)) setMode('water');
     P.commandSwim(pet, world);
   }
-  if (type === 'goto') setPick(true);
+  if (type === 'tutorial') save.tutorial = 0;
+  if (type === 'lang') save.lang = value;
   if (type === 'mode' && canChangeMode(pet.kind)) setMode(value);
   saveNow();
 });
@@ -106,19 +126,26 @@ api.on('cmd', ({ type, value }) => {
 const mouse = { x: -1, y: -1, down: null, dragging: false, offset: null, samples: [] };
 let capturing = false;
 
+const overGround = (x, y) => y >= groundTop(world) - 2;
+let skipRect = null; // the × on the tutorial bubble
+const overSkip = (x, y) => skipRect && x >= skipRect.x && x <= skipRect.x + skipRect.w && y >= skipRect.y && y <= skipRect.y + skipRect.h;
+
 function overPet(x, y) {
   const pad = 6;
   return x > pet.x - pet.w / 2 - pad && x < pet.x + pet.w / 2 + pad && y > pet.y - pet.h - pad && y < pet.y + pad;
 }
 
-// The window lets clicks through to the desktop unless the cursor is on the pet.
+// The window lets clicks through to the desktop unless the cursor is on the
+// pet, the ground or the tutorial bubble.
 function updateMouseCapture() {
-  const want = pickMode || mouse.dragging || !!mouse.down || overPet(mouse.x, mouse.y);
+  const { x, y } = mouse;
+  const want = mouse.dragging || !!mouse.down || overPet(x, y) || overGround(x, y) || overSkip(x, y);
   if (want !== capturing) {
     capturing = want;
     api.send('stage:ignore-mouse', !want);
   }
-  document.body.classList.toggle('hover', want && !mouse.dragging && !pickMode);
+  document.body.classList.toggle('hover', overPet(x, y) && !mouse.dragging);
+  document.body.classList.toggle('pick', !overPet(x, y) && overGround(x, y) && !mouse.dragging);
   document.body.classList.toggle('grab', mouse.dragging);
 }
 
@@ -139,12 +166,15 @@ addEventListener('pointermove', (e) => {
 
 addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
-  if (pickMode) {
-    P.commandGoTo(pet, world, e.clientX);
-    setPick(false);
+  if (overSkip(e.clientX, e.clientY)) return tutorial('skip');
+  if (!overPet(e.clientX, e.clientY)) {
+    if (overGround(e.clientX, e.clientY)) {
+      P.commandGoTo(pet, world, e.clientX);
+      burst(e.clientX, groundTop(world), world.mode === 'water' ? '#9fd3f5' : '#3f8f3a', 5, 50);
+      tutorial('ground');
+    }
     return;
   }
-  if (!overPet(e.clientX, e.clientY)) return;
   canvas.setPointerCapture(e.pointerId); // keep getting events while dragging off the strip
   mouse.down = { x: e.clientX, y: e.clientY };
   mouse.offset = { x: pet.x - e.clientX, y: pet.y - e.clientY };
@@ -159,10 +189,12 @@ addEventListener('pointerup', () => {
     const dt = Math.max(16, b.t - a.t) / 1000;
     P.release(pet, (b.x - a.x) / dt, (b.y - a.y) / dt);
     setNeeds(cheer(needs(), 2));
+    tutorial('drag');
   } else if (mouse.down) {
     P.poke(pet);
     setNeeds(cheer(needs(), 3));
     barsFor = 3;
+    tutorial('click');
   }
   mouse.down = null;
   mouse.dragging = false;
@@ -172,10 +204,7 @@ addEventListener('pointerup', () => {
 addEventListener('dblclick', (e) => {
   if (overPet(e.clientX, e.clientY)) feedPet();
 });
-addEventListener('contextmenu', (e) => {
-  e.preventDefault();
-  if (pickMode) setPick(false);
-});
+addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ---- game loop ----------------------------------------------------------------------
 let last = performance.now();
@@ -192,9 +221,18 @@ function tick(now) {
   for (const k of Object.keys(save.pets)) save.pets[k] = decay(save.pets[k], dt, k === save.active ? 1 : RESTING_FACTOR);
   const sad = isSad(needs());
 
+  hintFor = Math.max(0, hintFor - dt);
+  if (tutorialStep(save.tutorial) === 'menu' && (menuStepFor -= dt) <= 0) tutorial('menu');
+
+  if (following && cursor && cursor.x >= 0 && cursor.x <= world.width) {
+    P.follow(pet, world, cursor.x, cursor.y);
+    if (Math.abs(pet.x - cursor.x) < pet.w / 2) setNeeds(cheer(needs(), dt * 2)); // playing
+  }
+
   updateFoods(world, dt);
-  for (const ev of P.update(pet, world, dt, { sad })) {
+  for (const ev of P.update(pet, world, dt, { sad, manual: controlling })) {
     if (ev.type === 'ate') {
+      tutorial('feed');
       setNeeds(feed(needs()));
       burst(pet.x + pet.facing * pet.w * 0.4, pet.y - 6, '#d9a066', 8, 60);
       floatItem('heart', pet.x, pet.y - pet.h - 8);
@@ -223,10 +261,7 @@ function tick(now) {
   for (let i = particles.length - 1; i >= 0; i--) if (particles[i].age >= particles[i].life) particles.splice(i, 1);
 
   draw();
-  // Handy from the dev tools console (and used by the DH_SNAPSHOT dev helper).
-window.__dh = { select, feedPet, setMode, get pet() { return pet; }, P, world };
-
-requestAnimationFrame(tick);
+  requestAnimationFrame(tick);
 }
 
 // ---- drawing ------------------------------------------------------------------------------
@@ -302,6 +337,38 @@ function petFrame() {
   return { sprite, frame, flip, legless, bob };
 }
 
+// Pixel speech bubble above the pet. Returns the rect of its × when closable.
+function drawBubble(text, closable) {
+  ctx.font = 'bold 13px ui-monospace, Menlo, Consolas, monospace';
+  const pad = 8;
+  const close = closable ? 18 : 0;
+  const w = Math.ceil(ctx.measureText(text).width) + pad * 2 + close;
+  const h = 26;
+  const x = Math.round(Math.max(4, Math.min(world.width - w - 4, pet.x - w / 2)));
+  let y = Math.round(pet.y - pet.h - h - 30);
+  if (y < 4) y = Math.round(Math.min(groundTop(world) - h - 4, pet.y + 8));
+  ctx.fillStyle = '#2a2320';
+  ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
+  ctx.fillStyle = '#fffaf0';
+  ctx.fillRect(x, y, w, h);
+  // little tail pointing at the pet
+  const tx = Math.round(Math.max(x + 8, Math.min(x + w - 16, pet.x - 4)));
+  if (y < pet.y - pet.h) {
+    ctx.fillStyle = '#2a2320';
+    ctx.fillRect(tx - 3, y + h, 14, 6);
+    ctx.fillRect(tx, y + h + 6, 8, 4);
+    ctx.fillStyle = '#fffaf0';
+    ctx.fillRect(tx, y + h, 8, 4);
+  }
+  ctx.fillStyle = '#2a2320';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x + pad, y + h / 2 + 1);
+  if (!closable) return null;
+  ctx.fillStyle = '#8a7f74';
+  ctx.fillText('×', x + w - close - 2, y + h / 2 + 1);
+  return { x: x + w - close - 6, y, w: close + 6, h };
+}
+
 function drawBars() {
   const n = needs();
   const hovering = overPet(mouse.x, mouse.y);
@@ -347,10 +414,19 @@ function draw() {
       ctx.globalAlpha = 1;
     }
   }
-  drawBars();
+  // yarn ball under the cursor while following
+  if (following && cursor && cursor.x >= 0 && cursor.x <= world.width) {
+    drawSprite(ctx, ITEMS.yarn, { x: cursor.x, y: foodRestY(world), scale: 3 });
+  }
+
+  const step = tutorialStep(save.tutorial);
+  skipRect = null;
+  if (step) skipRect = drawBubble(strings.tutorial[step], true);
+  else if (hintFor > 0) drawBubble(strings.controlHint, false);
+  else drawBars();
 }
 
 // Handy from the dev tools console (and used by the DH_SNAPSHOT dev helper).
-window.__dh = { select, feedPet, setMode, get pet() { return pet; }, P, world };
+window.__dh = { select, feedPet, setMode, get pet() { return pet; }, get save() { return save; }, P, world };
 
 requestAnimationFrame(tick);

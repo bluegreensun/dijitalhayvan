@@ -34,14 +34,16 @@ function pawIcon() {
 }
 
 /**
- * @param {object} h handlers: command(type, value), openStable(), getSave(), strings
+ * @param {object} h handlers from main.js: command(type, value), openStable(),
+ *   getSave(), getStrings(), isFollowing(), setFollow(on), isControlling(),
+ *   setControl(on), controlShortcut
  */
 export function createTray(h) {
   const tray = new Tray(pawIcon());
-  tray.setToolTip(h.strings.appName);
 
   const rebuild = () => {
-    const t = h.strings;
+    const t = h.getStrings();
+    tray.setToolTip(t.appName);
     const save = h.getSave();
     const a = ANIMALS[save.active];
     const modeEditable = canChangeMode(save.active);
@@ -54,7 +56,16 @@ export function createTray(h) {
         { label: `🏃 ${t.run}`, click: () => h.command('run') },
         { label: `🪽 ${t.fly}`, enabled: !!a.canFly, click: () => h.command('fly') },
         { label: `🌊 ${t.swim}`, enabled: !!a.canSwim, click: () => h.command('swim') },
-        { label: `📍 ${t.goto}`, click: () => h.command('goto') },
+        { type: 'separator' },
+        { label: `🧶 ${t.follow}`, type: 'checkbox', checked: h.isFollowing(), click: (i) => h.setFollow(i.checked) },
+        {
+          label: `⌨️ ${t.control}`,
+          type: 'checkbox',
+          checked: h.isControlling(),
+          accelerator: h.controlShortcut,
+          registerAccelerator: false, // registered globally in main.js
+          click: (i) => h.setControl(i.checked),
+        },
         { type: 'separator' },
         {
           label: modeEditable ? t.ground : t.groundLocked,
@@ -67,6 +78,20 @@ export function createTray(h) {
           })),
         },
         { label: `🏠 ${t.stable}`, click: h.openStable },
+        { label: `💡 ${t.showTutorial}`, click: () => h.command('tutorial') },
+        {
+          label: t.language,
+          submenu: [
+            [null, t.system],
+            ['tr', 'Türkçe'],
+            ['en', 'English'],
+          ].map(([lang, label]) => ({
+            label,
+            type: 'radio',
+            checked: save.lang === lang,
+            click: () => h.command('lang', lang),
+          })),
+        },
         { type: 'separator' },
         {
           label: t.openAtLogin,

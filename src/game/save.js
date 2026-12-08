@@ -10,6 +10,8 @@ export function newSave(now = Date.now()) {
     active: 'cat',
     mode: 'grass',
     pets: Object.fromEntries(ANIMAL_ORDER.map((k) => [k, freshNeeds()])),
+    lang: null, // null = follow the system language
+    tutorial: 0, // tutorial progress, see tutorial.js
     savedAt: now,
   };
 }
@@ -30,6 +32,8 @@ export function normalize(save, now = Date.now()) {
     active,
     mode: modeFor(active, mode),
     pets,
+    lang: ['tr', 'en'].includes(save.lang) ? save.lang : null,
+    tutorial: Number.isInteger(save.tutorial) && save.tutorial > 0 ? save.tutorial : 0,
     savedAt: Number.isFinite(save.savedAt) ? save.savedAt : now,
   };
 }

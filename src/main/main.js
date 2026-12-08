@@ -1,6 +1,6 @@
 // Main process: the transparent strip window at the bottom of the screen,
 // the stable window, the tray menu and saving.
-import { app, BrowserWindow, ipcMain, screen } from 'electron';
+import { app, BrowserWindow, ipcMain, screen, globalShortcut } from 'electron';
 import { join } from 'node:path';
 import { writeFileSync } from 'node:fs';
 import { loadSave, writeSave } from './store.js';
@@ -91,6 +91,38 @@ function openStable() {
 }
 
 const command = (type, value) => stage?.webContents.send('cmd', { type, value });
+const stringsOf = (s) => stringsFor(s.lang || app.getLocale());
+
+// ---- follow the mouse: send the cursor position to the strip ----------------
+let followTimer = null;
+function setFollow(on) {
+  clearInterval(followTimer);
+  followTimer = null;
+  if (on) {
+    followTimer = setInterval(() => {
+      if (!stage) return;
+      const p = screen.getCursorScreenPoint();
+      const b = stage.getBounds();
+      stage.webContents.send('cursor', { x: p.x - b.x, y: p.y - b.y });
+    }, 33);
+  }
+  stage?.webContents.send('follow', on);
+  trayCtl?.rebuild();
+}
+
+// ---- keyboard control: arrow keys are grabbed only while this is on ----------
+export const CONTROL_SHORTCUT = 'CommandOrControl+Alt+P';
+const CONTROL_KEYS = ['Left', 'Right', 'Up', 'Down', 'Space', 'Escape'];
+let controlling = false;
+function setControl(on) {
+  controlling = on;
+  for (const key of CONTROL_KEYS) {
+    if (!on) globalShortcut.unregister(key);
+    else globalShortcut.register(key, () => (key === 'Escape' ? setControl(false) : stage?.webContents.send('key', key)));
+  }
+  stage?.webContents.send('control', on);
+  trayCtl?.rebuild();
+}
 
 let saveTimer = null;
 function persistSoon() {
@@ -102,20 +134,36 @@ ipcMain.handle('stage:ready', () => ({ save, strings }));
 ipcMain.handle('stable:get', () => ({ save, strings }));
 ipcMain.on('stage:ignore-mouse', (_e, ignore) => setIgnoreMouse(!!ignore));
 ipcMain.on('stage:save', (_e, next) => {
-  const activeChanged = next.active !== save.active || next.mode !== save.mode;
+  const menuChanged = next.active !== save.active || next.mode !== save.mode || next.lang !== save.lang;
+  const langChanged = next.lang !== save.lang;
   save = next;
   persistSoon();
-  stable?.webContents.send('stable:update', save);
-  if (activeChanged) trayCtl?.rebuild();
+  if (langChanged) {
+    strings = stringsOf(save);
+    stage?.webContents.send('strings', strings);
+    stable?.webContents.reload();
+  } else stable?.webContents.send('stable:update', save);
+  if (menuChanged) trayCtl?.rebuild();
 });
 ipcMain.on('stable:select', (_e, kind) => stage?.webContents.send('select', kind));
 
 app.whenReady().then(() => {
   if (process.platform === 'darwin') app.dock?.hide(); // lives in the menu bar only
-  strings = stringsFor(app.getLocale());
   save = loadSave();
+  strings = stringsOf(save);
   createStage();
-  trayCtl = createTray({ strings, command, openStable, getSave: () => save });
+  trayCtl = createTray({
+    command,
+    openStable,
+    getSave: () => save,
+    getStrings: () => strings,
+    isFollowing: () => !!followTimer,
+    setFollow,
+    isControlling: () => controlling,
+    setControl,
+    controlShortcut: CONTROL_SHORTCUT,
+  });
+  globalShortcut.register(CONTROL_SHORTCUT, () => setControl(!controlling));
 
   const reposition = () => stage?.setBounds(stripBounds());
   screen.on('display-metrics-changed', reposition);
@@ -124,6 +172,7 @@ app.whenReady().then(() => {
 });
 
 app.on('second-instance', openStable);
+app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('before-quit', () => {
   clearTimeout(saveTimer);
   if (save) writeSave(save);

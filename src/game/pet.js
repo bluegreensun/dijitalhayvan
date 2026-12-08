@@ -127,8 +127,9 @@ function eatY(pet, world, food, rng) {
 /**
  * Advance the pet by dt seconds. Returns a list of events for the renderer:
  * { type: 'ate', food } | { type: 'splash', x } | { type: 'land', x }
+ * manual = true stops the pet from deciding to wander (keyboard control).
  */
-export function update(pet, world, dt, { rng = Math.random, sad = false } = {}) {
+export function update(pet, world, dt, { rng = Math.random, sad = false, manual = false } = {}) {
   const events = [];
   if (pet.bubble && (pet.bubble.t -= dt) <= 0) pet.bubble = null;
 
@@ -163,7 +164,8 @@ export function update(pet, world, dt, { rng = Math.random, sad = false } = {}) 
   }
 
   if (pet.state === 'idle') {
-    if ((pet.timer -= dt) <= 0) decide(pet, world, rng, sad);
+    // manual: the player is steering (keyboard), so no wandering off
+    if ((pet.timer -= dt) <= 0) manual ? goIdle(pet, rng, sad) : decide(pet, world, rng, sad);
     return events;
   }
 
@@ -307,6 +309,61 @@ export function commandGoTo(pet, world, x, rng = Math.random) {
   const y = pet.loco === 'fly' ? pet.y : restY(world, pet.kind, pet.h, pet.loco, rng);
   moveTo(pet, world, x, y, { fast: Math.abs(x - pet.x) > 300 });
   return true;
+}
+
+/** Take a few steps left (-1) or right (+1). */
+export function commandStep(pet, world, dir, rng = Math.random) {
+  if (busy(pet)) return false;
+  pet.facing = dir;
+  return commandGoTo(pet, world, pet.x + dir * 100, rng);
+}
+
+/** Hop. Flyers go up instead, and so do fish that cannot jump out. */
+export function commandJump(pet, world) {
+  if (busy(pet)) return false;
+  if (pet.loco === 'fly') {
+    moveTo(pet, world, pet.x + pet.facing * 30, Math.max(pet.h, pet.y - 60), { fast: true });
+    return true;
+  }
+  release(pet, pet.facing * 120, -480);
+  return true;
+}
+
+/** Go down: flyers descend (and land if they can), swimmers dive. */
+export function commandDown(pet, world, rng = Math.random) {
+  if (busy(pet)) return false;
+  const top = groundTop(world);
+  if (pet.loco === 'fly') {
+    const home = homeLoco(pet.kind, world.mode);
+    if (home !== 'fly' && pet.y > top - pet.h - 40) {
+      setLoco(pet, world, home);
+      moveTo(pet, world, pet.x, restY(world, pet.kind, pet.h, home, rng));
+    } else moveTo(pet, world, pet.x, Math.min(top - 24, pet.y + 60), { fast: true });
+    return true;
+  }
+  if (pet.loco === 'swim' && ANIMALS[pet.kind].habitat === 'water') {
+    moveTo(pet, world, pet.x, Math.min(world.height - 4, pet.y + 30));
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Chase the cursor (called every frame while "follow the mouse" is on).
+ * Walkers only use x; flyers and fish also follow y inside their zone.
+ */
+export function follow(pet, world, x, y) {
+  if (busy(pet) || pet.state === 'eat' || world.foods.length) return;
+  const top = groundTop(world);
+  let ty = pet.y;
+  if (pet.loco === 'fly') ty = Math.max(pet.h + 6, Math.min(top - 24, y));
+  else if (pet.loco === 'swim' && ANIMALS[pet.kind].habitat === 'water') {
+    ty = Math.max(top + pet.h + 6, Math.min(world.height - 4, y));
+  }
+  const tx = clampX(pet, world, x);
+  const far = Math.hypot(tx - pet.x, ty - pet.y);
+  if (far < 20) return; // close enough: let it play / idle
+  moveTo(pet, world, tx, ty, { fast: far > 200 });
 }
 
 /** After the ground mode changes, drop the pet so it settles in the new mode. */

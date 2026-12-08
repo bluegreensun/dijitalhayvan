@@ -26,10 +26,13 @@ Ten animals, one on screen at a time. The others rest in the **Stable** (they ge
 - **Click** the pet: it shows a heart and gets a little happier. Wakes it up if it is asleep.
 - **Double-click** the pet: drops food next to it.
 - **Drag** the pet and let go to throw it. Birds and bees catch themselves in the air.
+- **Click the ground**: the pet goes there.
 - **Hover** the pet to see its **fullness** (orange) and **happiness** (pink) bars.
-- **Menu bar / tray icon** 🐾: Feed, Run, Fly, Swim, *Send somewhere* (then click the ground), Ground (grass/water), Stable, Open at login.
+- **Follow the mouse** (🐾 menu): a yarn ball appears under your cursor and the pet chases it.
+- **Keyboard control**: press `⌘⌥P` (`Ctrl+Alt+P` on Windows/Linux). `←` `→` walk, `↑` / `Space` jump or fly up, `↓` land or dive, `Esc` exits. Arrow keys are only taken while this mode is on.
+- **Menu bar / tray icon** 🐾: Feed, Run, Fly, Swim, Follow the mouse, Keyboard control, Ground (grass/water), Stable, Show tutorial, Language, Open at login.
 
-Everything except the pet lets your clicks through, so the strip never gets in the way of your windows.
+A short tutorial runs on first launch (click the × to skip). Everything except the pet and the thin ground strip lets your clicks through, so the window never gets in the way.
 
 ## Install
 

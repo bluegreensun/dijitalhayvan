@@ -306,6 +306,10 @@ export const ITEMS = {
     palette: { b: '#6fb3e6' },
     base: ['.b.', 'bbb', '.b.'],
   },
+  yarn: {
+    palette: { k: K, r: '#e0567a', p: '#f48fb1' },
+    base: ['.kkk k.', 'krpr pk', 'kprp rk', 'krpr pk', '.kkk kp', '.... .p'],
+  },
   puff: {
     palette: { w: '#ffffff', g: '#d0d0d0' },
     base: ['..ww w...', '.wwg ww..', 'wwww wgw.', 'wgww wwww', '.www gww.', '..ww w...'],

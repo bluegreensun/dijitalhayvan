@@ -131,3 +131,66 @@ test('commands respect what an animal can do', () => {
   assert.equal(P.commandFly(duck, world), true);
   assert.equal(duck.loco, 'fly');
 });
+
+// ---- mouse / keyboard / tutorial ---------------------------------------------
+import { TUTORIAL_STEPS, tutorialAdvance } from '../src/game/tutorial.js';
+
+test('tutorial advances only when the shown step is done', () => {
+  assert.equal(tutorialAdvance(0, 'feed'), 0); // wrong action: stay
+  assert.equal(tutorialAdvance(0, TUTORIAL_STEPS[0]), 1);
+  assert.equal(tutorialAdvance(0, 'skip'), TUTORIAL_STEPS.length);
+  const done = TUTORIAL_STEPS.length;
+  assert.equal(tutorialAdvance(done, 'click'), done);
+});
+
+test('saves keep language and tutorial progress', () => {
+  assert.equal(newSave().tutorial, 0);
+  assert.equal(newSave().lang, null);
+  const s = normalize({ lang: 'tr', tutorial: 3 });
+  assert.equal(s.lang, 'tr');
+  assert.equal(s.tutorial, 3);
+  assert.equal(normalize({ lang: 'xx', tutorial: -4 }).lang, null);
+  assert.equal(normalize({ lang: 'xx', tutorial: -4 }).tutorial, 0);
+});
+
+test('a pet follows the cursor along the ground', () => {
+  const world = createWorld(1000, 220, 'grass');
+  const pet = P.createPet('cat', world, 100, seeded(5));
+  for (let i = 0; i < 60 * 10; i++) {
+    P.follow(pet, world, 800, 10);
+    P.update(pet, world, 1 / 60, { rng: seeded(i) });
+  }
+  assert.ok(Math.abs(pet.x - 800) < 30, `cat at ${pet.x}`);
+  assert.equal(pet.y, groundTop(world) + 4); // stays on the ground, ignores cursor y
+});
+
+test('a flying pet follows the cursor in the air', () => {
+  const world = createWorld(1000, 220, 'grass');
+  const pet = P.createPet('bee', world, 100, seeded(6));
+  for (let i = 0; i < 60 * 15; i++) {
+    P.follow(pet, world, 600, 100);
+    P.update(pet, world, 1 / 60, { rng: seeded(i) });
+  }
+  assert.ok(Math.abs(pet.x - 600) < 30 && Math.abs(pet.y - 100) < 30, `bee at ${pet.x},${pet.y}`);
+});
+
+test('arrow keys step and jump', () => {
+  const world = createWorld(1000, 220, 'grass');
+  const pet = P.createPet('dog', world, 500, seeded(8));
+  P.commandStep(pet, world, -1);
+  assert.equal(pet.facing, -1);
+  assert.ok(pet.target.x < 500);
+  P.commandJump(pet, world);
+  assert.equal(pet.state, 'falling');
+  assert.ok(pet.vy < 0);
+  const events = run(pet, world, 2);
+  assert.ok(events.some((e) => e.type === 'land'));
+});
+
+test('a steered pet does not wander off by itself', () => {
+  const world = createWorld(1000, 220, 'grass');
+  const pet = P.createPet('horse', world, 500, seeded(9));
+  for (let i = 0; i < 60 * 20; i++) P.update(pet, world, 1 / 60, { rng: seeded(i), manual: true });
+  assert.equal(pet.x, 500);
+  assert.equal(pet.state, 'idle');
+});

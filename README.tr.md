@@ -26,10 +26,13 @@ On hayvan var, ekranda aynı anda bir tane olur. Diğerleri **Ahır**'da dinleni
 - Hayvana **tıkla**: kalp çıkar, biraz mutlu olur. Uyuyorsa uyanır.
 - Hayvana **çift tıkla**: yanına yem düşer.
 - Hayvanı **sürükle** ve bırak: fırlatırsın. Kuşlar ve arı havada toparlanır.
+- **Zemine tıkla**: hayvan oraya gider.
 - Farenle hayvanın **üstüne gel**: **tokluk** (turuncu) ve **mutluluk** (pembe) barları görünür.
-- **Menü çubuğu / tray ikonu** 🐾: Besle, Koş, Uç, Yüz, *Bir yere gönder* (sonra zemine tıkla), Zemin (çim/su), Ahır, Bilgisayar açılınca başlat.
+- **Fareyi takip et** (🐾 menü): imlecin altında bir yün yumağı çıkar, hayvan onu kovalar.
+- **Klavyeyle kontrol**: `⌘⌥P` (Windows/Linux'ta `Ctrl+Alt+P`). `←` `→` yürü, `↑` / `Boşluk` zıpla ya da yüksel, `↓` in ya da dal, `Esc` çık. Ok tuşları sadece bu mod açıkken yakalanır.
+- **Menü çubuğu / tray ikonu** 🐾: Besle, Koş, Uç, Yüz, Fareyi takip et, Klavyeyle kontrol, Zemin (çim/su), Ahır, Tutorial'ı göster, Dil, Bilgisayar açılınca başlat.
 
-Hayvan dışındaki her yer tıklamaları alttaki pencerelere geçirir; şerit çalışmana engel olmaz.
+İlk açılışta kısa bir tutorial çıkar (geçmek için ×). Hayvan ve ince zemin şeridi dışındaki her yer tıklamaları alttaki pencerelere geçirir.
 
 ## Kurulum
 
