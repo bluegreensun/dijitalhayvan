@@ -1,0 +1,53 @@
+// UI text. Add a language by copying the `en` block.
+export const STRINGS = {
+  tr: {
+    appName: 'Dijital Hayvan',
+    feed: 'Besle',
+    run: 'Koş',
+    fly: 'Uç',
+    swim: 'Yüz',
+    goto: 'Bir yere gönder (sonra zemine tıkla)',
+    ground: 'Zemin',
+    grass: 'Çim',
+    water: 'Su',
+    groundLocked: 'Zemin (bu hayvan seçer)',
+    stable: 'Ahır…',
+    openAtLogin: 'Bilgisayar açılınca başlat',
+    quit: 'Çıkış',
+    hunger: 'Tokluk',
+    happiness: 'Mutluluk',
+    active: 'Ekranda',
+    stableTitle: 'Ahır',
+    stableHint: 'Bir hayvana tıkla, ekranına gelsin. Diğerleri ahırda dinlenir.',
+    names: {
+      cat: 'Kedi', dog: 'Köpek', fox: 'Tilki', horse: 'At', chicken: 'Tavuk',
+      duck: 'Ördek', parrot: 'Papağan', bee: 'Arı', fish: 'Balık', dolphin: 'Yunus',
+    },
+  },
+  en: {
+    appName: 'Digital Pet',
+    feed: 'Feed',
+    run: 'Run',
+    fly: 'Fly',
+    swim: 'Swim',
+    goto: 'Send somewhere (then click the ground)',
+    ground: 'Ground',
+    grass: 'Grass',
+    water: 'Water',
+    groundLocked: 'Ground (set by this animal)',
+    stable: 'Stable…',
+    openAtLogin: 'Open at login',
+    quit: 'Quit',
+    hunger: 'Fullness',
+    happiness: 'Happiness',
+    active: 'On screen',
+    stableTitle: 'Stable',
+    stableHint: 'Click an animal to bring it to your screen. The others rest here.',
+    names: {
+      cat: 'Cat', dog: 'Dog', fox: 'Fox', horse: 'Horse', chicken: 'Chicken',
+      duck: 'Duck', parrot: 'Parrot', bee: 'Bee', fish: 'Fish', dolphin: 'Dolphin',
+    },
+  },
+};
+
+export const stringsFor = (locale = 'en') => (String(locale).toLowerCase().startsWith('tr') ? STRINGS.tr : STRINGS.en);

@@ -1,0 +1,317 @@
+// The pet's behaviour: a small state machine with no DOM or Electron in it.
+//
+// Coordinates: x = centre of the pet, y = bottom of the pet (its feet), in
+// window pixels. `loco` is how it moves right now: 'walk' | 'fly' | 'swim'.
+// States: idle, move, eat, sleep, dragged, falling.
+import { ANIMALS } from './animals.js';
+import { SPRITES } from './sprites/animals.js';
+import { spriteSize } from './sprite.js';
+import { GRAVITY, groundTop, restY, removeFood } from './world.js';
+
+const EAT_TIME = 1.6;
+const REACH = 10; // px: close enough to a target
+
+export function petSize(kind, scale) {
+  const { w, h } = spriteSize(SPRITES[kind]);
+  return { w: w * scale, h: h * scale };
+}
+
+/** The natural way an animal moves in the current ground mode. */
+export function homeLoco(kind, mode) {
+  const a = ANIMALS[kind];
+  if (a.alwaysFlies) return 'fly';
+  if (a.habitat === 'water') return 'swim';
+  if (mode === 'water') return a.canSwim ? 'swim' : 'fly';
+  return 'walk';
+}
+
+export function createPet(kind, world, x = world.width / 2, rng = Math.random) {
+  const { w, h } = petSize(kind, world.scale);
+  const loco = homeLoco(kind, world.mode);
+  return {
+    kind, w, h, loco,
+    x: clampX({ w }, world, x),
+    y: restY(world, kind, h, loco, rng),
+    vx: 0, vy: 0,
+    facing: 1,
+    state: 'idle',
+    timer: 1 + rng() * 2,
+    target: null, // { x, y, foodId? }
+    fast: false,
+    airTime: 0,
+    bubble: null, // { kind: 'question' | 'heart', t }
+  };
+}
+
+const clampX = (pet, world, x) => Math.max(pet.w / 2, Math.min(world.width - pet.w / 2, x));
+
+function speedOf(pet, sad) {
+  const a = ANIMALS[pet.kind];
+  let s = pet.loco === 'fly' ? a.flySpeed || a.speed : a.speed;
+  if (pet.fast) s = Math.max(s, a.runSpeed);
+  return sad ? s * 0.6 : s;
+}
+
+function moveTo(pet, world, x, y, { fast = false, foodId = null } = {}) {
+  pet.state = 'move';
+  pet.fast = fast;
+  pet.target = { x: clampX(pet, world, x), y, foodId };
+}
+
+function goIdle(pet, rng, sad) {
+  pet.state = 'idle';
+  pet.fast = false;
+  pet.target = null;
+  pet.timer = (1.5 + rng() * 3) * (sad ? 2 : 1);
+}
+
+function setLoco(pet, _world, loco) {
+  pet.loco = loco;
+}
+
+/** Choose what to do next when idle. */
+function decide(pet, world, rng, sad) {
+  const a = ANIMALS[pet.kind];
+  const home = homeLoco(pet.kind, world.mode);
+  const r = rng();
+
+  // A flying animal that can land sometimes comes down.
+  if (pet.loco === 'fly' && home !== 'fly' && r < 0.3) {
+    setLoco(pet, world, home);
+    return moveTo(pet, world, pet.x + (rng() - 0.5) * 200, restY(world, pet.kind, pet.h, home, rng));
+  }
+  // Ground / water animals that can fly sometimes take off.
+  if (pet.loco !== 'fly' && a.canFly && r < 0.15) {
+    setLoco(pet, world, 'fly');
+    return moveTo(pet, world, rng() * world.width, restY(world, pet.kind, pet.h, 'fly', rng));
+  }
+  if (a.canJump && pet.loco === 'swim' && r < 0.2) return jump(pet);
+  if (pet.loco !== 'fly' && r < (sad ? 0.35 : 0.12)) {
+    pet.state = 'sleep';
+    pet.timer = 6 + rng() * 6;
+    return;
+  }
+  if (r < 0.75) {
+    const x = pet.x + (rng() - 0.5) * Math.min(world.width, 600);
+    return moveTo(pet, world, x, restY(world, pet.kind, pet.h, pet.loco, rng));
+  }
+  goIdle(pet, rng, sad);
+}
+
+function jump(pet) {
+  pet.state = 'falling';
+  pet.vy = -520;
+  pet.vx = pet.facing * 160;
+  pet.airTime = 0;
+}
+
+function nearestFood(pet, world) {
+  let best = null;
+  for (const f of world.foods) {
+    if (!best || Math.abs(f.x - pet.x) < Math.abs(best.x - pet.x)) best = f;
+  }
+  return best;
+}
+
+/** y the pet should reach to eat a food item, given how it is moving. */
+function eatY(pet, world, food, rng) {
+  if (pet.loco === 'swim' && ANIMALS[pet.kind].habitat === 'water') return groundTop(world) + pet.h + 2;
+  if (pet.loco === 'fly' && homeLoco(pet.kind, world.mode) === 'fly') return food.y + 4; // hover on it
+  if (pet.loco === 'fly') {
+    // land next to it
+    setLoco(pet, world, homeLoco(pet.kind, world.mode));
+  }
+  return restY(world, pet.kind, pet.h, pet.loco, rng);
+}
+
+/**
+ * Advance the pet by dt seconds. Returns a list of events for the renderer:
+ * { type: 'ate', food } | { type: 'splash', x } | { type: 'land', x }
+ */
+export function update(pet, world, dt, { rng = Math.random, sad = false } = {}) {
+  const events = [];
+  if (pet.bubble && (pet.bubble.t -= dt) <= 0) pet.bubble = null;
+
+  switch (pet.state) {
+    case 'dragged':
+      return events;
+
+    case 'falling':
+      fall(pet, world, dt, rng, events);
+      return events;
+
+    case 'sleep':
+      if ((pet.timer -= dt) <= 0 || world.foods.length) goIdle(pet, rng, sad);
+      return events;
+
+    case 'eat':
+      if ((pet.timer -= dt) <= 0) {
+        const food = world.foods.find((f) => f.id === pet.target?.foodId);
+        if (food) {
+          removeFood(world, food.id);
+          events.push({ type: 'ate', food });
+        }
+        goIdle(pet, rng, sad);
+      }
+      return events;
+  }
+
+  // idle / move: food always wins
+  const food = nearestFood(pet, world);
+  if (food && !pet.target?.foodId) {
+    moveTo(pet, world, food.x, eatY(pet, world, food, rng), { fast: true, foodId: food.id });
+  }
+
+  if (pet.state === 'idle') {
+    if ((pet.timer -= dt) <= 0) decide(pet, world, rng, sad);
+    return events;
+  }
+
+  // move
+  const t = pet.target;
+  const dx = t.x - pet.x;
+  const dy = t.y - pet.y;
+  const dist = Math.hypot(dx, dy);
+  const step = speedOf(pet, sad) * dt;
+  if (Math.abs(dx) > 1) pet.facing = Math.sign(dx);
+  if (dist <= Math.max(step, REACH * (t.foodId ? 1 : 0.2))) {
+    pet.x = t.x;
+    pet.y = t.y;
+    if (t.foodId) {
+      const f = world.foods.find((x) => x.id === t.foodId);
+      if (!f) return goIdle(pet, rng, sad), events;
+      if (!f.landed) return events; // wait for it to land
+      pet.state = 'eat';
+      pet.timer = EAT_TIME;
+      return events;
+    }
+    goIdle(pet, rng, sad);
+    return events;
+  }
+  pet.x += (dx / dist) * step;
+  pet.y += (dy / dist) * step;
+  return events;
+}
+
+function fall(pet, world, dt, rng, events) {
+  const a = ANIMALS[pet.kind];
+  pet.airTime += dt;
+  pet.vy += GRAVITY * dt;
+  pet.x += pet.vx * dt;
+  pet.y += pet.vy * dt;
+  pet.vx *= 1 - Math.min(1, dt * 0.8);
+
+  // bounce off the sides of the screen
+  if (pet.x < pet.w / 2 || pet.x > world.width - pet.w / 2) {
+    pet.x = clampX(pet, world, pet.x);
+    pet.vx = -pet.vx * 0.5;
+  }
+  if (pet.y < pet.h) {
+    pet.y = pet.h;
+    pet.vy = Math.max(0, pet.vy);
+  }
+
+  // Flyers catch themselves after a short tumble (dolphins never fly).
+  if (a.canFly && pet.airTime > 0.35) {
+    setLoco(pet, world, 'fly');
+    pet.vx = pet.vy = 0;
+    return goIdle(pet, rng, false);
+  }
+
+  const top = groundTop(world);
+  if (world.mode === 'water' && pet.vy > 0 && pet.y >= top + pet.h * 0.5) {
+    // into the water
+    events.push({ type: 'splash', x: pet.x });
+    setLoco(pet, world, 'swim');
+    pet.vx = pet.vy = 0;
+    pet.y = Math.min(pet.y, world.height - 4);
+    const y = restY(world, pet.kind, pet.h, 'swim', rng);
+    return moveTo(pet, world, pet.x + pet.facing * 40, y);
+  }
+  if (world.mode === 'grass') {
+    const floor = top + 4;
+    if (pet.y >= floor) {
+      pet.y = floor;
+      if (pet.vy > 450) {
+        pet.vy = -pet.vy * 0.3; // little bounce
+        return;
+      }
+      events.push({ type: 'land', x: pet.x });
+      pet.vx = pet.vy = 0;
+      setLoco(pet, world, homeLoco(pet.kind, world.mode));
+      goIdle(pet, rng, false);
+    }
+  }
+}
+
+// ---- things the player does -------------------------------------------
+
+export function grab(pet) {
+  pet.state = 'dragged';
+  pet.target = null;
+  pet.vx = pet.vy = 0;
+}
+
+export function dragTo(pet, world, x, y) {
+  pet.x = clampX(pet, world, x);
+  pet.y = Math.max(pet.h, Math.min(world.height, y));
+}
+
+export function release(pet, vx = 0, vy = 0) {
+  pet.state = 'falling';
+  pet.vx = Math.max(-1500, Math.min(1500, vx));
+  pet.vy = Math.max(-1500, Math.min(1500, vy));
+  pet.airTime = 0;
+}
+
+/** Click on the pet: wake it up and show a heart. */
+export function poke(pet) {
+  pet.bubble = { kind: 'heart', t: 1.2 };
+  if (pet.state === 'sleep') pet.state = 'idle';
+}
+
+const confused = (pet) => {
+  pet.bubble = { kind: 'question', t: 1.5 };
+  return false;
+};
+
+const busy = (pet) => pet.state === 'dragged' || pet.state === 'falling';
+
+/** Run to the far side. Works for everyone, on foot, wing or fin. */
+export function commandRun(pet, world, rng = Math.random) {
+  if (busy(pet)) return false;
+  const x = pet.x < world.width / 2 ? world.width * (0.7 + rng() * 0.25) : world.width * (0.05 + rng() * 0.25);
+  moveTo(pet, world, x, pet.loco === 'fly' ? pet.y : restY(world, pet.kind, pet.h, pet.loco, rng), { fast: true });
+  return true;
+}
+
+export function commandFly(pet, world, rng = Math.random) {
+  if (busy(pet)) return false;
+  if (!ANIMALS[pet.kind].canFly) return confused(pet);
+  setLoco(pet, world, 'fly');
+  moveTo(pet, world, rng() * world.width, restY(world, pet.kind, pet.h, 'fly', rng));
+  return true;
+}
+
+/** Swim needs water mode; the caller switches the mode first when allowed. */
+export function commandSwim(pet, world, rng = Math.random) {
+  if (busy(pet)) return false;
+  if (!ANIMALS[pet.kind].canSwim || world.mode !== 'water') return confused(pet);
+  setLoco(pet, world, 'swim');
+  moveTo(pet, world, rng() * world.width, restY(world, pet.kind, pet.h, 'swim', rng), { fast: true });
+  return true;
+}
+
+export function commandGoTo(pet, world, x, rng = Math.random) {
+  if (busy(pet)) return false;
+  const y = pet.loco === 'fly' ? pet.y : restY(world, pet.kind, pet.h, pet.loco, rng);
+  moveTo(pet, world, x, y, { fast: Math.abs(x - pet.x) > 300 });
+  return true;
+}
+
+/** After the ground mode changes, drop the pet so it settles in the new mode. */
+export function resettle(pet, world) {
+  if (pet.loco === 'fly' && ANIMALS[pet.kind].canFly) return;
+  pet.loco = homeLoco(pet.kind, world.mode);
+  release(pet, 0, -200);
+}

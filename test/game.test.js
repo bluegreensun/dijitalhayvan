@@ -1,0 +1,133 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { SPRITES, ITEMS } from '../src/game/sprites/animals.js';
+import { frameRows, framePixels } from '../src/game/sprite.js';
+import { ANIMALS, ANIMAL_ORDER, modeFor, canChangeMode } from '../src/game/animals.js';
+import { decay, feed, isSad, HUNGER_PER_HOUR, RESTING_FACTOR } from '../src/game/needs.js';
+import { newSave, normalize, catchUp } from '../src/game/save.js';
+import { createWorld, groundTop, dropFood, updateFoods } from '../src/game/world.js';
+import * as P from '../src/game/pet.js';
+
+// deterministic random numbers
+const seeded = (seed = 1) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+
+function run(pet, world, seconds, opts = {}) {
+  const events = [];
+  for (let t = 0; t < seconds; t += 1 / 60) {
+    updateFoods(world, 1 / 60);
+    events.push(...P.update(pet, world, 1 / 60, { rng: seeded(7), ...opts }));
+  }
+  return events;
+}
+
+test('every sprite frame is rectangular and uses only palette colours', () => {
+  for (const [name, s] of Object.entries({ ...SPRITES, ...ITEMS })) {
+    for (const frame of ['base', 'step', 'flap']) {
+      const rows = frameRows(s, frame);
+      assert.ok(rows.every((r) => r.length === rows[0].length), `${name}/${frame} rows differ in width`);
+      assert.doesNotThrow(() => framePixels(s, frame), `${name}/${frame}`);
+    }
+  }
+});
+
+test('all ten animals have a sprite and a definition', () => {
+  assert.equal(ANIMAL_ORDER.length, 10);
+  for (const k of ANIMAL_ORDER) {
+    assert.ok(SPRITES[k], k);
+    assert.ok(ANIMALS[k], k);
+    assert.ok(ITEMS[ANIMALS[k].food], `${k} food`);
+  }
+});
+
+test('ground mode follows the animal', () => {
+  assert.equal(modeFor('cat', 'water'), 'grass');
+  assert.equal(modeFor('dolphin', 'grass'), 'water');
+  assert.equal(modeFor('duck', 'water'), 'water');
+  assert.equal(modeFor('parrot', 'grass'), 'grass');
+  assert.ok(canChangeMode('bee'));
+  assert.ok(!canChangeMode('horse'));
+});
+
+test('needs decay over time and stop at zero (pets never die)', () => {
+  const n = decay({ hunger: 100, happiness: 100 }, 3600);
+  assert.equal(n.hunger, 100 - HUNGER_PER_HOUR);
+  const starving = decay({ hunger: 10, happiness: 10 }, 3600 * 24 * 30);
+  assert.deepEqual(starving, { hunger: 0, happiness: 0 });
+  assert.ok(isSad(starving));
+  assert.ok(feed(starving).hunger > 0);
+});
+
+test('resting pets get hungry slower while the app is closed', () => {
+  const save = { ...newSave(0), active: 'dog' };
+  const later = catchUp(save, 3600 * 1000);
+  assert.equal(later.pets.dog.hunger, 80 - HUNGER_PER_HOUR);
+  assert.equal(later.pets.cat.hunger, 80 - HUNGER_PER_HOUR * RESTING_FACTOR);
+  assert.equal(later.savedAt, 3600 * 1000);
+});
+
+test('damaged saves are repaired', () => {
+  const s = normalize({ active: 'unicorn', pets: { cat: { hunger: 'x' }, dog: { hunger: 3, happiness: 4 } }, mode: 'water' });
+  assert.equal(s.active, 'cat');
+  assert.equal(s.mode, 'grass'); // cat forces grass
+  assert.deepEqual(s.pets.dog, { hunger: 3, happiness: 4 });
+  assert.equal(s.pets.cat.hunger, 80);
+  assert.equal(normalize(null).active, 'cat');
+});
+
+test('a hungry cat walks to dropped food and eats it', () => {
+  const world = createWorld(1000, 220, 'grass');
+  const pet = P.createPet('cat', world, 100, seeded(1));
+  dropFood(world, 'snack', 600);
+  const events = run(pet, world, 15);
+  assert.ok(events.some((e) => e.type === 'ate'), 'cat should eat');
+  assert.equal(world.foods.length, 0);
+  assert.equal(pet.y, groundTop(world) + 4);
+});
+
+test('a thrown dog falls back onto the grass', () => {
+  const world = createWorld(1000, 220, 'grass');
+  const pet = P.createPet('dog', world, 500, seeded(2));
+  P.grab(pet);
+  P.dragTo(pet, world, 300, 60);
+  P.release(pet, 800, -300);
+  const events = run(pet, world, 3);
+  assert.ok(events.some((e) => e.type === 'land'));
+  assert.notEqual(pet.state, 'falling');
+  assert.ok(pet.x >= pet.w / 2 && pet.x <= world.width - pet.w / 2);
+});
+
+test('a dropped parrot catches itself and flies', () => {
+  const world = createWorld(1000, 220, 'grass');
+  const pet = P.createPet('parrot', world, 500, seeded(3));
+  P.grab(pet);
+  P.dragTo(pet, world, 500, 80);
+  P.release(pet);
+  run(pet, world, 0.5);
+  assert.equal(pet.loco, 'fly');
+});
+
+test('a fish stays inside the water', () => {
+  const world = createWorld(1000, 220, 'water');
+  const pet = P.createPet('fish', world, 500, seeded(4));
+  for (let i = 0; i < 60 * 30; i++) {
+    P.update(pet, world, 1 / 60, { rng: seeded(i) });
+    if (pet.state !== 'falling') assert.ok(pet.y - pet.h >= groundTop(world) - 1, `fish left the water at y=${pet.y}`);
+  }
+});
+
+test('commands respect what an animal can do', () => {
+  const world = createWorld(1000, 220, 'grass');
+  const horse = P.createPet('horse', world, 500);
+  assert.equal(P.commandFly(horse, world), false);
+  assert.equal(horse.bubble.kind, 'question');
+  assert.equal(P.commandRun(horse, world), true);
+  assert.equal(horse.fast, true);
+
+  const duck = P.createPet('duck', world, 500);
+  assert.equal(P.commandSwim(duck, world), false); // needs water mode first
+  world.mode = 'water';
+  assert.equal(P.commandSwim(duck, world), true);
+  assert.equal(duck.loco, 'swim');
+  assert.equal(P.commandFly(duck, world), true);
+  assert.equal(duck.loco, 'fly');
+});

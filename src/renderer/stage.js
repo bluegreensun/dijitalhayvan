@@ -1,0 +1,356 @@
+// The strip at the bottom of the screen: game loop, drawing and mouse input.
+import { SPRITES, ITEMS } from '../game/sprites/animals.js';
+import { ANIMALS, modeFor, canChangeMode } from '../game/animals.js';
+import * as P from '../game/pet.js';
+import { createWorld, groundTop, dropFood, updateFoods } from '../game/world.js';
+import { decay, feed, cheer, isSad, RESTING_FACTOR } from '../game/needs.js';
+import { drawSprite } from './pixels.js';
+
+const SCALE = 4;
+const MAX_FOOD = 3;
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const api = window.pets;
+
+const { save: loaded } = await api.invoke('stage:ready');
+let save = loaded;
+const world = createWorld(innerWidth, innerHeight, save.mode, SCALE);
+let pet = P.createPet(save.active, world, innerWidth * 0.75);
+const particles = [];
+let clock = 0;
+let barsFor = 0; // seconds to keep the need bars visible
+
+// ---- sizing ---------------------------------------------------------------
+function resize() {
+  const dpr = devicePixelRatio || 1;
+  canvas.width = Math.round(innerWidth * dpr);
+  canvas.height = Math.round(innerHeight * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  world.width = innerWidth;
+  world.height = innerHeight;
+  pet.x = Math.min(pet.x, world.width - pet.w / 2);
+}
+addEventListener('resize', resize);
+resize();
+
+// ---- saving -----------------------------------------------------------------
+const saveNow = () => api.send('stage:save', save);
+setInterval(saveNow, 5000);
+
+const needs = () => save.pets[save.active];
+const setNeeds = (n) => (save.pets[save.active] = n);
+
+// ---- particles ----------------------------------------------------------------
+function spawn(p) {
+  particles.push({ vx: 0, vy: 0, life: 1, age: 0, size: SCALE, ...p });
+}
+const rand = (a, b) => a + Math.random() * (b - a);
+
+function burst(x, y, color, n, speed = 120) {
+  for (let i = 0; i < n; i++)
+    spawn({ x, y, color, vx: rand(-speed, speed), vy: rand(-speed * 1.6, -speed * 0.3), gravity: 600, life: rand(0.4, 0.8) });
+}
+const floatItem = (item, x, y, scale = 3, life = 1.2) => spawn({ item, x, y, vy: -30, life, scale });
+
+// ---- actions --------------------------------------------------------------------
+function feedPet() {
+  if (world.foods.length >= MAX_FOOD) return;
+  const x = pet.x + pet.facing * rand(50, 120);
+  dropFood(world, ANIMALS[pet.kind].food, Math.max(20, Math.min(world.width - 20, x)));
+}
+
+function setMode(mode) {
+  if (mode === world.mode) return;
+  save.mode = world.mode = mode;
+  P.resettle(pet, world);
+}
+
+function select(kind) {
+  if (!ANIMALS[kind] || kind === save.active) return;
+  floatItem('puff', pet.x, pet.y - pet.h / 2 + 12, 6, 0.6);
+  save.active = kind;
+  world.foods = [];
+  save.mode = world.mode = modeFor(kind, save.mode);
+  pet = P.createPet(kind, world, pet.x);
+  barsFor = 3;
+  saveNow();
+}
+
+let pickMode = false;
+let pickTimer = null;
+function setPick(on) {
+  pickMode = on;
+  document.body.classList.toggle('pick', on);
+  clearTimeout(pickTimer);
+  if (on) pickTimer = setTimeout(() => setPick(false), 10000);
+  updateMouseCapture();
+}
+
+api.on('select', select);
+api.on('cmd', ({ type, value }) => {
+  barsFor = 2;
+  if (type === 'feed') feedPet();
+  if (type === 'run') P.commandRun(pet, world);
+  if (type === 'fly') P.commandFly(pet, world);
+  if (type === 'swim') {
+    if (ANIMALS[pet.kind].canSwim && world.mode !== 'water' && canChangeMode(pet.kind)) setMode('water');
+    P.commandSwim(pet, world);
+  }
+  if (type === 'goto') setPick(true);
+  if (type === 'mode' && canChangeMode(pet.kind)) setMode(value);
+  saveNow();
+});
+
+// ---- mouse ------------------------------------------------------------------------
+const mouse = { x: -1, y: -1, down: null, dragging: false, offset: null, samples: [] };
+let capturing = false;
+
+function overPet(x, y) {
+  const pad = 6;
+  return x > pet.x - pet.w / 2 - pad && x < pet.x + pet.w / 2 + pad && y > pet.y - pet.h - pad && y < pet.y + pad;
+}
+
+// The window lets clicks through to the desktop unless the cursor is on the pet.
+function updateMouseCapture() {
+  const want = pickMode || mouse.dragging || !!mouse.down || overPet(mouse.x, mouse.y);
+  if (want !== capturing) {
+    capturing = want;
+    api.send('stage:ignore-mouse', !want);
+  }
+  document.body.classList.toggle('hover', want && !mouse.dragging && !pickMode);
+  document.body.classList.toggle('grab', mouse.dragging);
+}
+
+addEventListener('pointermove', (e) => {
+  mouse.x = e.clientX;
+  mouse.y = e.clientY;
+  if (mouse.down && !mouse.dragging && Math.hypot(e.clientX - mouse.down.x, e.clientY - mouse.down.y) > 4) {
+    mouse.dragging = true;
+    P.grab(pet);
+  }
+  if (mouse.dragging) {
+    P.dragTo(pet, world, e.clientX + mouse.offset.x, e.clientY + mouse.offset.y);
+    mouse.samples.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+    mouse.samples = mouse.samples.filter((s) => performance.now() - s.t < 100);
+  }
+  updateMouseCapture();
+});
+
+addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  if (pickMode) {
+    P.commandGoTo(pet, world, e.clientX);
+    setPick(false);
+    return;
+  }
+  if (!overPet(e.clientX, e.clientY)) return;
+  canvas.setPointerCapture(e.pointerId); // keep getting events while dragging off the strip
+  mouse.down = { x: e.clientX, y: e.clientY };
+  mouse.offset = { x: pet.x - e.clientX, y: pet.y - e.clientY };
+  mouse.samples = [{ x: e.clientX, y: e.clientY, t: performance.now() }];
+});
+
+addEventListener('pointerup', () => {
+  if (mouse.dragging) {
+    const s = mouse.samples;
+    const a = s[0];
+    const b = s[s.length - 1];
+    const dt = Math.max(16, b.t - a.t) / 1000;
+    P.release(pet, (b.x - a.x) / dt, (b.y - a.y) / dt);
+    setNeeds(cheer(needs(), 2));
+  } else if (mouse.down) {
+    P.poke(pet);
+    setNeeds(cheer(needs(), 3));
+    barsFor = 3;
+  }
+  mouse.down = null;
+  mouse.dragging = false;
+  updateMouseCapture();
+});
+
+addEventListener('dblclick', (e) => {
+  if (overPet(e.clientX, e.clientY)) feedPet();
+});
+addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  if (pickMode) setPick(false);
+});
+
+// ---- game loop ----------------------------------------------------------------------
+let last = performance.now();
+let zzzT = 0;
+let tearT = 0;
+
+function tick(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  clock += dt;
+  barsFor = Math.max(0, barsFor - dt);
+
+  // needs: the active pet at full rate, the ones in the stable slowly
+  for (const k of Object.keys(save.pets)) save.pets[k] = decay(save.pets[k], dt, k === save.active ? 1 : RESTING_FACTOR);
+  const sad = isSad(needs());
+
+  updateFoods(world, dt);
+  for (const ev of P.update(pet, world, dt, { sad })) {
+    if (ev.type === 'ate') {
+      setNeeds(feed(needs()));
+      burst(pet.x + pet.facing * pet.w * 0.4, pet.y - 6, '#d9a066', 8, 60);
+      floatItem('heart', pet.x, pet.y - pet.h - 8);
+      barsFor = 3;
+      saveNow();
+    }
+    if (ev.type === 'splash') burst(ev.x, groundTop(world), '#9fd3f5', 16, 160);
+    if (ev.type === 'land') burst(ev.x, pet.y, '#c9b28f', 6, 70);
+  }
+
+  if (pet.state === 'sleep' && (zzzT -= dt) <= 0) {
+    zzzT = 1.2;
+    floatItem('zzz', pet.x + pet.facing * pet.w * 0.3, pet.y - pet.h, 2, 1.6);
+  }
+  if (sad && pet.state !== 'sleep' && (tearT -= dt) <= 0) {
+    tearT = 3;
+    spawn({ item: 'tear', x: pet.x + pet.facing * pet.w * 0.3, y: pet.y - pet.h * 0.6, vy: 40, life: 0.8, scale: 2 });
+  }
+
+  for (const p of particles) {
+    p.age += dt;
+    p.vy += (p.gravity || 0) * dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+  }
+  for (let i = particles.length - 1; i >= 0; i--) if (particles[i].age >= particles[i].life) particles.splice(i, 1);
+
+  draw();
+  // Handy from the dev tools console (and used by the DH_SNAPSHOT dev helper).
+window.__dh = { select, feedPet, setMode, get pet() { return pet; }, P, world };
+
+requestAnimationFrame(tick);
+}
+
+// ---- drawing ------------------------------------------------------------------------------
+const hash = (i) => {
+  let h = Math.imul(i ^ 0x9e3779b9, 0x85ebca6b);
+  h ^= h >>> 13;
+  return Math.abs(Math.imul(h, 0xc2b2ae35) ^ (h >>> 16));
+};
+
+function drawGround() {
+  const top = groundTop(world);
+  const W = world.width;
+  if (world.mode === 'grass') {
+    ctx.fillStyle = '#4fa846';
+    ctx.fillRect(0, top + 4, W, world.height - top);
+    ctx.fillStyle = '#6cc35f';
+    ctx.fillRect(0, top, W, 4);
+    for (let x = 0; x < W; x += 4) {
+      const n = hash(x / 4) % 13; // fixed pseudo-random pattern
+      if (n < 3) ctx.fillRect(x, top - 4, 4, 4);
+      if (n === 0) ctx.fillRect(x, top - 8, 4, 4);
+      if (n === 5 || n === 9) {
+        ctx.fillStyle = '#3f8f3a';
+        ctx.fillRect(x, top + 8 + (n % 2) * 4, 4, 4);
+        ctx.fillStyle = '#6cc35f';
+      }
+    }
+  } else {
+    ctx.fillStyle = '#3d8fd6';
+    ctx.fillRect(0, top, W, world.height - top);
+    ctx.fillStyle = '#2f75b8';
+    ctx.fillRect(0, world.height - 8, W, 8);
+  }
+}
+
+function drawWaterFront() {
+  if (world.mode !== 'water') return;
+  const top = groundTop(world);
+  ctx.fillStyle = 'rgba(40, 115, 200, 0.35)';
+  ctx.fillRect(0, top + 4, world.width, world.height - top);
+  ctx.fillStyle = '#9fd3f5';
+  for (let x = 0; x < world.width; x += 8) {
+    const up = Math.sin(x * 0.04 + clock * 2.5) > 0.3;
+    ctx.fillRect(x, top + (up ? 0 : 4), 8, 4);
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  for (let x = 0; x < world.width; x += 96) {
+    const sx = (x + clock * 20) % world.width;
+    ctx.fillRect(Math.round(sx / 4) * 4, top + 16 + ((x / 96) % 3) * 12, 8, 4);
+  }
+}
+
+function petFrame() {
+  const sprite = SPRITES[pet.kind];
+  const moving = pet.state === 'move';
+  const flip = pet.facing < 0;
+  const legless = pet.loco === 'fly' || (pet.loco === 'swim' && ANIMALS[pet.kind].habitat !== 'water');
+  let frame = 'base';
+  let bob = 0;
+  if (pet.loco === 'fly' && pet.state !== 'sleep') {
+    frame = Math.floor(clock / 0.1) % 2 ? (sprite.flap ? 'flap' : 'step') : 'base';
+    if (!moving) bob = Math.round(Math.sin(clock * 5) * 1) * SCALE;
+  } else if (pet.state === 'falling' && ANIMALS[pet.kind].canFly) {
+    frame = Math.floor(clock / 0.06) % 2 ? 'flap' : 'base';
+  } else if (moving || (pet.loco === 'swim' && pet.state === 'idle')) {
+    const rate = pet.fast ? 0.08 : pet.loco === 'swim' ? 0.25 : 0.16;
+    frame = Math.floor(clock / rate) % 2 ? 'step' : 'base';
+  } else if (pet.state === 'eat') {
+    bob = (Math.floor(clock / 0.15) % 2) * SCALE;
+  } else if (pet.state === 'sleep') {
+    bob = (Math.floor(clock / 0.8) % 2) * (SCALE / 2);
+  }
+  return { sprite, frame, flip, legless, bob };
+}
+
+function drawBars() {
+  const n = needs();
+  const hovering = overPet(mouse.x, mouse.y);
+  if (!(hovering || barsFor > 0 || n.hunger < 30)) return;
+  const w = 44;
+  const x = Math.round(pet.x - w / 2);
+  let y = Math.round(pet.y - pet.h - 22);
+  if (y < 2) y = Math.round(pet.y + 6);
+  const bar = (yy, value, color) => {
+    ctx.fillStyle = '#2a2320';
+    ctx.fillRect(x - 2, yy - 2, w + 4, 8);
+    ctx.fillStyle = '#f7efd9';
+    ctx.fillRect(x, yy, w, 4);
+    ctx.fillStyle = color;
+    ctx.fillRect(x, yy, Math.round((w * value) / 100 / 4) * 4, 4);
+  };
+  bar(y, n.hunger, n.hunger < 25 ? '#e03c31' : '#f0a030');
+  bar(y + 8, n.happiness, '#ff6d8a');
+}
+
+function draw() {
+  ctx.clearRect(0, 0, world.width, world.height);
+  drawGround();
+
+  for (const f of world.foods) drawSprite(ctx, ITEMS[f.kind], { x: f.x, y: f.y, scale: 3 });
+
+  const f = petFrame();
+  drawSprite(ctx, f.sprite, { x: pet.x, y: pet.y + f.bob, scale: SCALE, frame: f.frame, flip: f.flip, legless: f.legless });
+
+  drawWaterFront();
+
+  if (pet.bubble) drawSprite(ctx, ITEMS[pet.bubble.kind], { x: pet.x, y: pet.y - pet.h - 6, scale: 3 });
+
+  for (const p of particles) {
+    const alpha = Math.max(0, 1 - p.age / p.life);
+    if (p.item) {
+      const scale = p.item === 'puff' ? p.scale * (0.6 + p.age / p.life) : p.scale;
+      drawSprite(ctx, ITEMS[p.item], { x: p.x, y: p.y, scale: Math.round(scale), alpha });
+    } else {
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+      ctx.globalAlpha = 1;
+    }
+  }
+  drawBars();
+}
+
+// Handy from the dev tools console (and used by the DH_SNAPSHOT dev helper).
+window.__dh = { select, feedPet, setMode, get pet() { return pet; }, P, world };
+
+requestAnimationFrame(tick);

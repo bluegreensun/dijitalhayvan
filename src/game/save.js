@@ -1,0 +1,45 @@
+// Save file shape and the "time passed while the app was closed" rule.
+import { ANIMAL_ORDER, modeFor } from './animals.js';
+import { decay, freshNeeds, RESTING_FACTOR } from './needs.js';
+
+export const SAVE_VERSION = 1;
+
+export function newSave(now = Date.now()) {
+  return {
+    version: SAVE_VERSION,
+    active: 'cat',
+    mode: 'grass',
+    pets: Object.fromEntries(ANIMAL_ORDER.map((k) => [k, freshNeeds()])),
+    savedAt: now,
+  };
+}
+
+/** Fill gaps in an old or damaged save so the game never crashes on load. */
+export function normalize(save, now = Date.now()) {
+  const base = newSave(now);
+  if (!save || typeof save !== 'object') return base;
+  const active = ANIMAL_ORDER.includes(save.active) ? save.active : base.active;
+  const pets = { ...base.pets };
+  for (const k of ANIMAL_ORDER) {
+    const p = save.pets?.[k];
+    if (p && Number.isFinite(p.hunger) && Number.isFinite(p.happiness)) pets[k] = { hunger: p.hunger, happiness: p.happiness };
+  }
+  const mode = save.mode === 'water' ? 'water' : 'grass';
+  return {
+    version: SAVE_VERSION,
+    active,
+    mode: modeFor(active, mode),
+    pets,
+    savedAt: Number.isFinite(save.savedAt) ? save.savedAt : now,
+  };
+}
+
+/** Apply time passed since savedAt: active pet at full rate, others resting. */
+export function catchUp(save, now = Date.now()) {
+  const seconds = Math.max(0, (now - save.savedAt) / 1000);
+  const pets = {};
+  for (const [k, needs] of Object.entries(save.pets)) {
+    pets[k] = decay(needs, seconds, k === save.active ? 1 : RESTING_FACTOR);
+  }
+  return { ...save, pets, savedAt: now };
+}

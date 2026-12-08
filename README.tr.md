@@ -1,0 +1,68 @@
+# Dijital Hayvan 🐾
+
+*[English](README.md)*
+
+Ekranının alt kısmında yaşayan minik bir pixel evcil hayvan. Besle, tutup fırlat, koştur, uçur, yüzdür. Asla ölmez; unutursan sadece üzülür ve yavaşlar.
+
+![Çimde yürüyen köpek](docs/grass.png)
+![Suda yüzen yunus](docs/water.png)
+
+## Hayvanlar
+
+On hayvan var, ekranda aynı anda bir tane olur. Diğerleri **Ahır**'da dinlenir (orada 4 kat daha yavaş acıkırlar).
+
+![Tüm sprite'lar](docs/sprites.png)
+
+| Hayvan | Yürür | Uçar | Yüzer | Zemin |
+|---|:-:|:-:|:-:|---|
+| Kedi, Köpek, Tilki, At, Tavuk | ✓ | | | çim |
+| Ördek | ✓ | ✓ | ✓ | sen seçersin |
+| Papağan | ✓ | ✓ | | sen seçersin |
+| Arı | | ✓ | | sen seçersin |
+| Balık, Yunus (zıplar!) | | | ✓ | su |
+
+## Nasıl oynanır
+
+- Hayvana **tıkla**: kalp çıkar, biraz mutlu olur. Uyuyorsa uyanır.
+- Hayvana **çift tıkla**: yanına yem düşer.
+- Hayvanı **sürükle** ve bırak: fırlatırsın. Kuşlar ve arı havada toparlanır.
+- Farenle hayvanın **üstüne gel**: **tokluk** (turuncu) ve **mutluluk** (pembe) barları görünür.
+- **Menü çubuğu / tray ikonu** 🐾: Besle, Koş, Uç, Yüz, *Bir yere gönder* (sonra zemine tıkla), Zemin (çim/su), Ahır, Bilgisayar açılınca başlat.
+
+Hayvan dışındaki her yer tıklamaları alttaki pencerelere geçirir; şerit çalışmana engel olmaz.
+
+## Kurulum
+
+[Releases](../../releases) sayfasından son sürümü indir: `.dmg` (macOS), `.exe` (Windows) veya `.AppImage` (Linux).
+
+Sürümler imzalı değil. macOS'ta ilk açılışta uygulamaya sağ tıkla → **Aç**.
+
+## Kaynaktan çalıştırma
+
+```bash
+git clone <bu repo>
+cd dijitalhayvan
+npm install
+npm start
+```
+
+| Komut | Ne yapar |
+|---|---|
+| `npm start` | Uygulamayı çalıştırır |
+| `npm test` | Oyun mantığının birim testleri |
+| `npm run preview -- cikti.png` | Tüm sprite'ları tek bir PNG'ye çizer |
+| `npm run icon` | `build/icon.png`'yi kedi sprite'ından yeniden üretir |
+| `npm run dist` | Uygulamayı işletim sistemin için `dist/` klasörüne paketler |
+
+## Hayvan ekleme / değiştirme
+
+1. `src/game/sprites/animals.js` içinde çiz. Her satır bir metin; `.` şeffaf, diğer harfler paletteki renkler. Boşluklar yok sayılır (sütunları 4'erli gruplamak için). Yürüme/yüzme için `step`, uçanlar için `flap` karesini satır değişiklikleri olarak ekle.
+2. `src/game/animals.js` içinde neler yapabildiğini yaz ve `ANIMAL_ORDER`'a ekle.
+3. Adını `src/game/i18n.js`'e ekle.
+4. Görmek için `npm run preview -- /tmp/sheet.png`, kontrol için `npm test`.
+
+Çeviriler de memnuniyetle kabul edilir: `src/game/i18n.js` içindeki `en` bloğunu kopyala.
+
+## Lisans
+
+[MIT](LICENSE). Bu repodaki tüm pixel art orijinaldir ve aynı lisansla dağıtılır.

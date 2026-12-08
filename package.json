@@ -1,0 +1,28 @@
+{
+  "name": "dijitalhayvan",
+  "productName": "Dijital Hayvan",
+  "version": "0.1.0",
+  "description": "A tiny pixel-art desktop pet that lives at the bottom of your screen. Feed it, throw it, make it run, fly and swim.",
+  "type": "module",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "preview": "node scripts/preview.js",
+    "icon": "node scripts/make-icon.js",
+    "dist": "electron-builder"
+  },
+  "keywords": [
+    "desktop-pet",
+    "pixel-art",
+    "electron",
+    "game",
+    "tamagotchi"
+  ],
+  "license": "MIT",
+  "author": "Dijital Hayvan contributors",
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  }
+}
