@@ -1,5 +1,5 @@
 // Main process: the transparent strip window at the bottom of the screen,
-// the stable window, the tray menu and saving.
+// the menu window, the tray icon and saving.
 import { app, BrowserWindow, ipcMain, screen, globalShortcut } from 'electron';
 import { join } from 'node:path';
 import { writeFileSync } from 'node:fs';
@@ -12,7 +12,7 @@ const dir = import.meta.dirname;
 const preload = join(dir, '..', 'preload.cjs');
 
 let stage = null;
-let stable = null;
+let menu = null;
 let save = null;
 let trayCtl = null;
 let strings = null;
@@ -33,8 +33,6 @@ function stripBounds() {
 function setIgnoreMouse(ignore) {
   if (!stage || ignore === ignoring) return;
   ignoring = ignore;
-  // forward: true keeps mouse-move events coming so the page can tell
-  // when the cursor is over the pet and take the mouse back.
   stage.setIgnoreMouseEvents(ignore, { forward: true });
 }
 
@@ -48,6 +46,7 @@ function createStage() {
     hasShadow: false,
     skipTaskbar: true,
     focusable: false,
+    acceptFirstMouse: true, // macOS: the first click on the pet counts, it is not eaten by window activation
     backgroundColor: '#00000000',
     webPreferences: { preload, contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
@@ -65,7 +64,7 @@ function createStage() {
       await new Promise((r) => setTimeout(r, 1500));
       if (process.env.DH_SNAPSHOT_JS) await stage.webContents.executeJavaScript(process.env.DH_SNAPSHOT_JS);
       await new Promise((r) => setTimeout(r, Number(process.env.DH_SNAPSHOT_WAIT || 2500)));
-      const target = process.env.DH_SNAPSHOT_STABLE ? (openStable(), await new Promise((r) => setTimeout(r, 1500)), stable) : stage;
+      const target = process.env.DH_SNAPSHOT_MENU ? (openMenu(), await new Promise((r) => setTimeout(r, 1500)), menu) : stage;
       const img = await target.webContents.capturePage();
       writeFileSync(process.env.DH_SNAPSHOT, img.toPNG());
       app.quit();
@@ -73,40 +72,65 @@ function createStage() {
   }
 }
 
-function openStable() {
-  if (stable) return stable.show(), stable.focus();
-  stable = new BrowserWindow({
-    width: 600,
-    height: 500,
+// The menu: pick an animal, feed it, chase / keyboard toggles and settings.
+function openMenu() {
+  if (menu) return menu.show(), menu.focus();
+  menu = new BrowserWindow({
+    width: 720,
+    height: 690,
+    useContentSize: true,
     resizable: false,
-    title: strings.stableTitle,
+    maximizable: false,
+    fullscreenable: false,
+    title: strings.menuTitle,
     backgroundColor: '#f7efd9',
     webPreferences: { preload, contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
-  stable.setMenuBarVisibility(false);
-  stable.loadFile(join(dir, '..', 'renderer', 'stable.html'));
-  stable.on('closed', () => (stable = null));
+  menu.setMenuBarVisibility(false);
+  menu.loadFile(join(dir, '..', 'renderer', 'menu.html'));
+  menu.on('closed', () => (menu = null));
+  if (process.env.DH_DEBUG) menu.once('show', () => console.log('[menu] shown', menu.getBounds(), menu.isVisible()));
   if (process.platform === 'darwin') app.focus({ steal: true });
+  stage?.webContents.send('cmd', { type: 'menu-opened' });
 }
+
+const menuState = () => ({
+  save,
+  strings,
+  following,
+  controlling,
+  login: app.getLoginItemSettings().openAtLogin,
+  controlShortcut: CONTROL_SHORTCUT,
+});
+const refreshMenu = () => menu?.webContents.send('menu:state', menuState());
 
 const command = (type, value) => stage?.webContents.send('cmd', { type, value });
 const stringsOf = (s) => stringsFor(s.lang || app.getLocale());
 
-// ---- follow the mouse: send the cursor position to the strip ----------------
-let followTimer = null;
+// ---- the mouse ----------------------------------------------------------------
+// The strip lets clicks through to the desktop, except where the page says
+// something is clickable (the pet, the ground, the tutorial ×). The page sends
+// those rectangles; here we watch the real cursor and switch click-through on
+// and off. This does not depend on the OS forwarding mouse moves to an
+// unfocused window, which is unreliable on macOS.
+let hit = { rects: [], hold: false };
+let following = false;
+const inside = (p, r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+
+setInterval(() => {
+  if (!stage) return;
+  const p = screen.getCursorScreenPoint();
+  const b = stage.getBounds();
+  const local = { x: p.x - b.x, y: p.y - b.y };
+  setIgnoreMouse(!(hit.hold || hit.rects.some((r) => inside(local, r))));
+  if (following) stage.webContents.send('cursor', local);
+}, 33);
+
 function setFollow(on) {
-  clearInterval(followTimer);
-  followTimer = null;
-  if (on) {
-    followTimer = setInterval(() => {
-      if (!stage) return;
-      const p = screen.getCursorScreenPoint();
-      const b = stage.getBounds();
-      stage.webContents.send('cursor', { x: p.x - b.x, y: p.y - b.y });
-    }, 33);
-  }
+  following = on;
   stage?.webContents.send('follow', on);
   trayCtl?.rebuild();
+  refreshMenu();
 }
 
 // ---- keyboard control: arrow keys are grabbed only while this is on ----------
@@ -121,6 +145,7 @@ function setControl(on) {
   }
   stage?.webContents.send('control', on);
   trayCtl?.rebuild();
+  refreshMenu();
 }
 
 let saveTimer = null;
@@ -130,8 +155,21 @@ function persistSoon() {
 }
 
 ipcMain.handle('stage:ready', () => ({ save, strings }));
-ipcMain.handle('stable:get', () => ({ save, strings }));
-ipcMain.on('stage:ignore-mouse', (_e, ignore) => setIgnoreMouse(!!ignore));
+ipcMain.handle('menu:get', menuState);
+ipcMain.on('stage:open-menu', openMenu);
+ipcMain.on('menu:select', (_e, kind) => stage?.webContents.send('select', kind));
+ipcMain.on('menu:cmd', (_e, { type, value }) => {
+  if (type === 'follow') return setFollow(!!value);
+  if (type === 'control') return setControl(!!value);
+  if (type === 'login') {
+    app.setLoginItemSettings({ openAtLogin: !!value });
+    trayCtl?.rebuild();
+    return refreshMenu();
+  }
+  if (type === 'quit') return app.quit();
+  command(type, value);
+});
+ipcMain.on('stage:hit', (_e, next) => (hit = next));
 ipcMain.on('stage:save', (_e, next) => {
   const menuChanged = next.active !== save.active || next.mode !== save.mode || next.lang !== save.lang;
   const langChanged = next.lang !== save.lang;
@@ -140,11 +178,11 @@ ipcMain.on('stage:save', (_e, next) => {
   if (langChanged) {
     strings = stringsOf(save);
     stage?.webContents.send('strings', strings);
-    stable?.webContents.reload();
-  } else stable?.webContents.send('stable:update', save);
+    menu?.setTitle(strings.menuTitle);
+    menu?.webContents.reload();
+  } else refreshMenu();
   if (menuChanged) trayCtl?.rebuild();
 });
-ipcMain.on('stable:select', (_e, kind) => stage?.webContents.send('select', kind));
 
 app.whenReady().then(() => {
   if (process.platform === 'darwin') app.dock?.hide(); // lives in the menu bar only
@@ -153,16 +191,20 @@ app.whenReady().then(() => {
   createStage();
   trayCtl = createTray({
     command,
-    openStable,
+    openMenu,
     getSave: () => save,
     getStrings: () => strings,
-    isFollowing: () => !!followTimer,
+    isFollowing: () => following,
     setFollow,
     isControlling: () => controlling,
     setControl,
     controlShortcut: CONTROL_SHORTCUT,
   });
   globalShortcut.register(CONTROL_SHORTCUT, () => setControl(!controlling));
+  if (save.follow) setFollow(true);
+  // Show the menu on every manual launch (not when started at login), so the
+  // user always finds where to pick, feed and steer the pet.
+  if (!app.getLoginItemSettings().wasOpenedAtLogin) openMenu();
 
   const reposition = () => stage?.setBounds(stripBounds());
   screen.on('display-metrics-changed', reposition);
@@ -170,11 +212,13 @@ app.whenReady().then(() => {
   screen.on('display-removed', reposition);
 });
 
-app.on('second-instance', openStable);
+app.on('second-instance', openMenu);
+// Dev helper: `kill -USR2 <pid>` opens the menu as if the tray icon was clicked.
+if (process.env.DH_DEBUG) process.on('SIGUSR2', () => (console.log('[menu] open requested'), openMenu()));
 app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('before-quit', () => {
   clearTimeout(saveTimer);
   if (save) writeSave(save);
 });
-// Keep running in the tray when the stable window is closed.
+// Keep running in the tray when the menu window is closed.
 app.on('window-all-closed', () => {});

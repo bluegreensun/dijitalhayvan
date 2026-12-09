@@ -7,7 +7,8 @@ import { tutorialAdvance, tutorialStep } from '../game/tutorial.js';
 import { decay, feed, cheer, isSad, RESTING_FACTOR } from '../game/needs.js';
 import { drawSprite } from './pixels.js';
 
-const SCALE = 4;
+const SCALE = 4; // ground, particles and items
+const PET_SCALE = 3; // the animals (their sprites are bigger, ~24 px)
 const MAX_FOOD = 3;
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
@@ -16,7 +17,7 @@ const api = window.pets;
 const ready = await api.invoke('stage:ready');
 let save = ready.save;
 let strings = ready.strings;
-const world = createWorld(innerWidth, innerHeight, save.mode, SCALE);
+const world = createWorld(innerWidth, innerHeight, save.mode, PET_SCALE);
 let pet = P.createPet(save.active, world, innerWidth * 0.75);
 const particles = [];
 let clock = 0;
@@ -91,11 +92,15 @@ function tutorial(action) {
 }
 
 // ---- follow the mouse / keyboard control (positions and keys come from main) ---------
-let following = false;
+let following = !!save.follow;
 let cursor = null;
 let controlling = false;
 let hintFor = 0; // seconds to show the keyboard hint bubble
-api.on('follow', (on) => ((following = on), (cursor = null)));
+api.on('follow', (on) => {
+  following = on;
+  cursor = null;
+  if (save.follow !== on) (save.follow = on), saveNow();
+});
 api.on('cursor', (c) => (cursor = c));
 api.on('control', (on) => ((controlling = on), (hintFor = on ? 4 : 0)));
 api.on('key', (key) => {
@@ -117,6 +122,7 @@ api.on('cmd', ({ type, value }) => {
     P.commandSwim(pet, world);
   }
   if (type === 'tutorial') save.tutorial = 0;
+  if (type === 'menu-opened') return tutorial('menu');
   if (type === 'lang') save.lang = value;
   if (type === 'mode' && canChangeMode(pet.kind)) setMode(value);
   saveNow();
@@ -124,27 +130,40 @@ api.on('cmd', ({ type, value }) => {
 
 // ---- mouse ------------------------------------------------------------------------
 const mouse = { x: -1, y: -1, down: null, dragging: false, offset: null, samples: [] };
-let capturing = false;
 
 const overGround = (x, y) => y >= groundTop(world) - 2;
 let skipRect = null; // the × on the tutorial bubble
-const overSkip = (x, y) => skipRect && x >= skipRect.x && x <= skipRect.x + skipRect.w && y >= skipRect.y && y <= skipRect.y + skipRect.h;
+const inRect = (r, x, y) => r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+const overSkip = (x, y) => inRect(skipRect, x, y);
+let menuRect = null; // the always-visible "🐾 Menu" button on the left of the ground
+const overMenuButton = (x, y) => inRect(menuRect, x, y);
 
 function overPet(x, y) {
   const pad = 6;
   return x > pet.x - pet.w / 2 - pad && x < pet.x + pet.w / 2 + pad && y > pet.y - pet.h - pad && y < pet.y + pad;
 }
 
-// The window lets clicks through to the desktop unless the cursor is on the
-// pet, the ground or the tutorial bubble.
+// The window lets clicks through to the desktop except on these rectangles
+// (the pet, the ground, the tutorial ×). main.js watches the cursor and
+// switches click-through; while a button is held it keeps the mouse.
+let lastHit = '';
+function sendHit() {
+  const pad = 8;
+  const rects = [
+    { x: pet.x - pet.w / 2 - pad, y: pet.y - pet.h - pad - 16, w: pet.w + pad * 2, h: pet.h + pad * 2 + 16 },
+    { x: 0, y: groundTop(world) - 2, w: world.width, h: world.height },
+  ];
+  if (skipRect) rects.push(skipRect);
+  if (menuRect) rects.push(menuRect);
+  const hit = { rects: rects.map((r) => ({ x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) })), hold: !!mouse.down || mouse.dragging };
+  const key = JSON.stringify(hit);
+  if (key !== lastHit) (lastHit = key), api.send('stage:hit', hit);
+}
+
 function updateMouseCapture() {
   const { x, y } = mouse;
-  const want = mouse.dragging || !!mouse.down || overPet(x, y) || overGround(x, y) || overSkip(x, y);
-  if (want !== capturing) {
-    capturing = want;
-    api.send('stage:ignore-mouse', !want);
-  }
-  document.body.classList.toggle('hover', overPet(x, y) && !mouse.dragging);
+  sendHit();
+  document.body.classList.toggle('hover', (overPet(x, y) || overMenuButton(x, y)) && !mouse.dragging);
   document.body.classList.toggle('pick', !overPet(x, y) && overGround(x, y) && !mouse.dragging);
   document.body.classList.toggle('grab', mouse.dragging);
 }
@@ -167,6 +186,7 @@ addEventListener('pointermove', (e) => {
 addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   if (overSkip(e.clientX, e.clientY)) return tutorial('skip');
+  if (overMenuButton(e.clientX, e.clientY)) return api.send('stage:open-menu');
   if (!overPet(e.clientX, e.clientY)) {
     if (overGround(e.clientX, e.clientY)) {
       P.commandGoTo(pet, world, e.clientX);
@@ -204,7 +224,11 @@ addEventListener('pointerup', () => {
 addEventListener('dblclick', (e) => {
   if (overPet(e.clientX, e.clientY)) feedPet();
 });
-addEventListener('contextmenu', (e) => e.preventDefault());
+// Right-click on the pet opens the menu.
+addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  if (overPet(e.clientX, e.clientY)) api.send('stage:open-menu');
+});
 
 // ---- game loop ----------------------------------------------------------------------
 let last = performance.now();
@@ -261,6 +285,7 @@ function tick(now) {
   for (let i = particles.length - 1; i >= 0; i--) if (particles[i].age >= particles[i].life) particles.splice(i, 1);
 
   draw();
+  sendHit();
   requestAnimationFrame(tick);
 }
 
@@ -323,21 +348,50 @@ function petFrame() {
   let bob = 0;
   if (pet.loco === 'fly' && pet.state !== 'sleep') {
     frame = Math.floor(clock / 0.1) % 2 ? (sprite.flap ? 'flap' : 'step') : 'base';
-    if (!moving) bob = Math.round(Math.sin(clock * 5) * 1) * SCALE;
+    if (!moving) bob = Math.round(Math.sin(clock * 5) * 1) * PET_SCALE;
   } else if (pet.state === 'falling' && ANIMALS[pet.kind].canFly) {
     frame = Math.floor(clock / 0.06) % 2 ? 'flap' : 'base';
   } else if (moving || (pet.loco === 'swim' && pet.state === 'idle')) {
     const rate = pet.fast ? 0.08 : pet.loco === 'swim' ? 0.25 : 0.16;
     frame = Math.floor(clock / rate) % 2 ? 'step' : 'base';
   } else if (pet.state === 'eat') {
-    bob = (Math.floor(clock / 0.15) % 2) * SCALE;
+    bob = (Math.floor(clock / 0.15) % 2) * PET_SCALE;
   } else if (pet.state === 'sleep') {
-    bob = (Math.floor(clock / 0.8) % 2) * (SCALE / 2);
+    frame = 'blink'; // eyes closed
+    bob = (Math.floor(clock / 0.8) % 2) * PET_SCALE;
+  } else if (pet.state === 'idle' && pet.loco !== 'fly' && clock % 3.7 < 0.14) {
+    frame = 'blink';
+  }
+  // rabbits and frogs move in little hops
+  if (moving && ANIMALS[pet.kind].hop && pet.loco === 'walk') {
+    const phase = (clock / (pet.fast ? 0.3 : 0.45)) % 1;
+    bob = -Math.round(Math.sin(phase * Math.PI) * (pet.fast ? 5 : 3)) * PET_SCALE;
+    frame = phase < 0.5 ? 'step' : 'base';
   }
   return { sprite, frame, flip, legless, bob };
 }
 
 // Pixel speech bubble above the pet. Returns the rect of its × when closable.
+// Small pixel button sitting on the grass / water at the left edge.
+function drawMenuButton() {
+  ctx.font = 'bold 12px ui-monospace, Menlo, Consolas, monospace';
+  const label = `🐾 ${strings.menuButton}`;
+  const w = Math.ceil(ctx.measureText(label).width) + 16;
+  const h = 22;
+  const x = 8;
+  const y = groundTop(world) - h - 6;
+  const hover = overMenuButton(mouse.x, mouse.y);
+  ctx.fillStyle = '#2a2320';
+  ctx.fillRect(x + 3, y + 3, w, h); // shadow
+  ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+  ctx.fillStyle = hover ? '#ffe39a' : '#fffaf0';
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = '#2a2320';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, x + 8, y + h / 2 + 1);
+  menuRect = { x: x - 2, y: y - 2, w: w + 7, h: h + 7 };
+}
+
 function drawBubble(text, closable) {
   ctx.font = 'bold 13px ui-monospace, Menlo, Consolas, monospace';
   const pad = 8;
@@ -396,7 +450,7 @@ function draw() {
   for (const f of world.foods) drawSprite(ctx, ITEMS[f.kind], { x: f.x, y: f.y, scale: 3 });
 
   const f = petFrame();
-  drawSprite(ctx, f.sprite, { x: pet.x, y: pet.y + f.bob, scale: SCALE, frame: f.frame, flip: f.flip, legless: f.legless });
+  drawSprite(ctx, f.sprite, { x: pet.x, y: pet.y + f.bob, scale: PET_SCALE, frame: f.frame, flip: f.flip, legless: f.legless });
 
   drawWaterFront();
 
@@ -424,6 +478,7 @@ function draw() {
   if (step) skipRect = drawBubble(strings.tutorial[step], true);
   else if (hintFor > 0) drawBubble(strings.controlHint, false);
   else drawBars();
+  drawMenuButton();
 }
 
 // Handy from the dev tools console (and used by the DH_SNAPSHOT dev helper).

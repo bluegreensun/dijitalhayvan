@@ -2,10 +2,26 @@
 // Pure functions: usable from Electron renderer, Node tests and build scripts.
 
 const clean = (row) => row.replace(/ /g, '');
+const isFill = (ch) => ch !== undefined && ch !== '.' && ch !== 'k' && ch !== 'e';
 
-/** Rows for a frame: 'base', 'step', 'flap'. Unknown frames fall back to base. */
+/** The fill colour character left or right of (x, y), for closing an eye. */
+function nearFill(rows, x, y) {
+  for (const dx of [-1, 1, -2, 2]) if (isFill(rows[y][x + dx])) return rows[y][x + dx];
+  return 'e';
+}
+
+/**
+ * Rows for a frame: 'base', 'step', 'flap' or 'blink'. Unknown frames fall
+ * back to base. 'blink' is made automatically: the top pixel of each eye ('e')
+ * takes the colour next to it, so eyes become a closed line.
+ */
 export function frameRows(sprite, frame = 'base') {
   const rows = sprite.base.map(clean);
+  if (frame === 'blink') {
+    return rows.map((row, y) =>
+      [...row].map((ch, x) => (ch === 'e' && rows[y + 1]?.[x] === 'e' ? nearFill(rows, x, y) : ch)).join(''),
+    );
+  }
   const overrides = sprite[frame];
   if (frame !== 'base' && overrides) {
     for (const [i, row] of Object.entries(overrides)) rows[Number(i)] = clean(row);
@@ -62,7 +78,27 @@ export function shadeColor(hex, kind) {
     // greys and whites have no hue: give their shadow a cool blue tint
     return s < 0.08 ? hslToHex(220, 0.18, clamp01(l - 0.16)) : hslToHex(hueToward(h, 250, 10), clamp01(s * 0.8), clamp01(l - 0.1));
   }
+  if (kind === 'outline') {
+    // coloured outline: a deep, slightly purple version of the colour inside
+    return hslToHex(hueToward(h, 280, 25), s < 0.08 ? 0.15 : clamp01(s * 0.55 + 0.1), Math.max(0.1, Math.min(0.24, l * 0.32)));
+  }
   return s < 0.08 ? hex : hslToHex(hueToward(h, 55, 10), clamp01(s * 1.05), clamp01(l + 0.1));
+}
+
+/**
+ * Outline pixels ('k') take a dark version of the fill they wrap, so a yellow
+ * duck gets a brown line and a pink pig a plum one (cozy "coloured outlines").
+ * Sprites without `tintOutline: false` and with an outline next to fills only.
+ */
+function outlineColor(sprite, rows, x, y) {
+  const count = {};
+  for (let dy = -1; dy <= 1; dy++)
+    for (let dx = -1; dx <= 1; dx++) {
+      const ch = rows[y + dy]?.[x + dx];
+      if (isFill(ch) && !sprite.flat?.includes(ch)) count[ch] = (count[ch] || 0) + (dx && dy ? 1 : 2);
+    }
+  const best = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
+  return best ? shadeColor(sprite.palette[best[0]], 'outline') : sprite.palette.k;
 }
 
 /** Animals (sprites with legRows) get automatic light; small items stay flat. */
@@ -85,13 +121,14 @@ export function framePixels(sprite, frame = 'base', { legless = false, lit = isL
       const base = sprite.palette[ch];
       if (!base) throw new Error(`Unknown pixel '${ch}' at ${x},${y}`);
       let color = base;
-      if (lit && ch !== 'k' && !sprite.flat?.includes(ch)) {
+      if (lit && ch === 'k') color = outlineColor(sprite, rows, x, y);
+      else if (lit && ch !== 'e' && !sprite.flat?.includes(ch)) {
         const light = edge(x, y - 1) || edge(x - 1, y);
         const dark = edge(x, y + 1) || edge(x + 1, y);
         if (dark && !light) color = shadeColor(base, 'shadow');
         else if (light && !dark) color = shadeColor(base, 'light');
       }
-      return { base, color };
+      return { base, color, outline: ch === 'k' };
     }),
   );
   // A lone shaded pixel reads as noise (an "orphan"): give it its flat colour back.
@@ -99,7 +136,7 @@ export function framePixels(sprite, frame = 'base', { legless = false, lit = isL
   for (let y = 0; y < grid.length; y++)
     for (let x = 0; x < grid[y].length; x++) {
       const p = grid[y][x];
-      if (!p || p.color === p.base) continue;
+      if (!p || p.color === p.base || p.outline) continue;
       let n = 0;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && same(x + dx, y + dy, p.color)) n++;
       if (!n) p.color = p.base;

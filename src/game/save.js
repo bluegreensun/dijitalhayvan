@@ -12,6 +12,7 @@ export function newSave(now = Date.now()) {
     pets: Object.fromEntries(ANIMAL_ORDER.map((k) => [k, freshNeeds()])),
     lang: null, // null = follow the system language
     tutorial: 0, // tutorial progress, see tutorial.js
+    follow: false, // pet chases the mouse cursor
     savedAt: now,
   };
 }
@@ -34,6 +35,7 @@ export function normalize(save, now = Date.now()) {
     pets,
     lang: ['tr', 'en'].includes(save.lang) ? save.lang : null,
     tutorial: Number.isInteger(save.tutorial) && save.tutorial > 0 ? save.tutorial : 0,
+    follow: save.follow === true,
     savedAt: Number.isFinite(save.savedAt) ? save.savedAt : now,
   };
 }

@@ -1,0 +1,120 @@
+// The menu window: the pet on screen, care buttons, the animal picker and settings.
+import { SPRITES } from '../game/sprites/animals.js';
+import { ANIMALS, ANIMAL_ORDER, canChangeMode } from '../game/animals.js';
+import { spriteSize } from '../game/sprite.js';
+import { drawSprite } from './pixels.js';
+
+const api = window.pets;
+const $ = (id) => document.getElementById(id);
+const cmd = (type, value) => api.send('menu:cmd', { type, value });
+
+let state = await api.invoke('menu:get');
+const t = state.strings;
+
+/** Draw a sprite as big as fits in the canvas, bottom-centred. */
+function paint(canvas, kind) {
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const { w, h } = spriteSize(SPRITES[kind]);
+  const scale = Math.max(1, Math.floor(Math.min((canvas.width - 6) / w, (canvas.height - 6) / h)));
+  drawSprite(ctx, SPRITES[kind], { x: canvas.width / 2, y: canvas.height - Math.round((canvas.height - h * scale) / 2), scale });
+}
+
+function setBar(el, value) {
+  el.querySelector('i').style.width = `${Math.round(value)}%`;
+  if (!el.classList.contains('happy')) el.classList.toggle('low', value < 25);
+}
+
+// ---- static text ------------------------------------------------------------
+document.title = t.menuTitle;
+$('lHunger').textContent = t.hunger;
+$('lHappy').textContent = t.happiness;
+$('tActions').textContent = t.actionsTitle;
+$('tPick').textContent = t.pickTitle;
+$('pickHint').textContent = t.pickHint;
+$('tSettings').textContent = t.settingsTitle;
+$('followHint').textContent = t.followHint;
+$('bFeed').textContent = `🍖 ${t.feed}`;
+$('bFollow').textContent = `🧶 ${t.follow}`;
+$('bRun').textContent = `🏃 ${t.run}`;
+$('bFly').textContent = `🪽 ${t.fly}`;
+$('bSwim').textContent = `🌊 ${t.swim}`;
+$('bControl').textContent = `⌨️ ${t.control}`;
+$('bControl').title = state.controlShortcut.replace('CommandOrControl', '⌘/Ctrl');
+$('lGround').textContent = t.ground;
+$('lLang').textContent = t.language;
+$('bLogin').textContent = t.openAtLogin;
+$('bTutorial').textContent = `💡 ${t.showTutorial}`;
+$('bQuit').textContent = t.quit;
+
+for (const b of document.querySelectorAll('[data-cmd]')) b.addEventListener('click', () => cmd(b.dataset.cmd));
+$('bFollow').addEventListener('click', () => cmd('follow', !state.following));
+$('bControl').addEventListener('click', () => cmd('control', !state.controlling));
+$('bLogin').addEventListener('click', () => cmd('login', !state.login));
+$('bTutorial').addEventListener('click', () => (cmd('tutorial'), window.close()));
+$('bQuit').addEventListener('click', () => cmd('quit'));
+
+function segmented(el, options, onPick) {
+  const buttons = options.map(([value, label]) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.dataset.value = String(value);
+    b.addEventListener('click', () => onPick(value));
+    el.appendChild(b);
+    return b;
+  });
+  return (current, enabled = true) =>
+    buttons.forEach((b) => {
+      b.classList.toggle('on', b.dataset.value === String(current));
+      b.disabled = !enabled;
+    });
+}
+const groundSeg = segmented($('ground'), [['grass', `🌱 ${t.grass}`], ['water', `💧 ${t.water}`]], (m) => cmd('mode', m));
+const langSeg = segmented($('lang'), [[null, t.system], ['tr', 'Türkçe'], ['en', 'English']], (l) => cmd('lang', l));
+
+// ---- animal picker ------------------------------------------------------------
+const cards = {};
+for (const kind of ANIMAL_ORDER) {
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML = `<canvas width="72" height="60"></canvas><span class="n">${t.names[kind]}</span>
+    <div class="bar"><i></i></div><div class="bar happy"><i></i></div>`;
+  paint(card.querySelector('canvas'), kind);
+  card.addEventListener('click', () => api.send('menu:select', kind));
+  $('grid').appendChild(card);
+  cards[kind] = card;
+}
+
+// ---- live state -------------------------------------------------------------------
+let shownHero = null;
+function render(s) {
+  state = s;
+  const { save } = s;
+  const kind = save.active;
+  const a = ANIMALS[kind];
+  if (shownHero !== kind) {
+    paint($('hero'), kind);
+    $('heroName').textContent = t.names[kind];
+    shownHero = kind;
+  }
+  setBar($('hHunger'), save.pets[kind].hunger);
+  setBar($('hHappy'), save.pets[kind].happiness);
+  for (const k of ANIMAL_ORDER) {
+    const card = cards[k];
+    card.classList.toggle('active', k === kind);
+    const [hunger, happy] = card.querySelectorAll('.bar');
+    setBar(hunger, save.pets[k].hunger);
+    setBar(happy, save.pets[k].happiness);
+  }
+  $('bFly').disabled = !a.canFly;
+  $('bSwim').disabled = !a.canSwim;
+  $('bFollow').classList.toggle('on', s.following);
+  $('bControl').classList.toggle('on', s.controlling);
+  $('bLogin').classList.toggle('on', s.login);
+  groundSeg(save.mode, canChangeMode(kind));
+  langSeg(save.lang);
+}
+
+render(state);
+api.on('menu:state', render);

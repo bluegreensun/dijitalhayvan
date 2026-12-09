@@ -22,7 +22,7 @@ function run(pet, world, seconds, opts = {}) {
 
 test('every sprite frame is rectangular and uses only palette colours', () => {
   for (const [name, s] of Object.entries({ ...SPRITES, ...ITEMS })) {
-    for (const frame of ['base', 'step', 'flap']) {
+    for (const frame of ['base', 'step', 'flap', 'blink']) {
       const rows = frameRows(s, frame);
       assert.ok(rows.every((r) => r.length === rows[0].length), `${name}/${frame} rows differ in width`);
       assert.doesNotThrow(() => framePixels(s, frame), `${name}/${frame}`);
@@ -30,8 +30,25 @@ test('every sprite frame is rectangular and uses only palette colours', () => {
   }
 });
 
-test('all ten animals have a sprite and a definition', () => {
-  assert.equal(ANIMAL_ORDER.length, 10);
+test('blink closes every 2-pixel eye and changes nothing else', () => {
+  for (const [name, s] of Object.entries(SPRITES)) {
+    const open = frameRows(s).join('');
+    const shut = frameRows(s, 'blink').join('');
+    const eyes = (str) => [...str].filter((c) => c === 'e').length;
+    assert.ok(eyes(shut) < eyes(open), `${name} does not blink`);
+    assert.equal(shut.length, open.length);
+  }
+});
+
+test('outlines take a dark colour from what they wrap', () => {
+  const { px } = framePixels(SPRITES.duck);
+  const outline = px.find((p) => p.x === 0 || p.y === 0);
+  assert.notEqual(outline.color, '#2a2320');
+});
+
+test('all fourteen animals have a sprite and a definition', () => {
+  assert.equal(ANIMAL_ORDER.length, 14);
+  assert.equal(new Set(ANIMAL_ORDER).size, 14);
   for (const k of ANIMAL_ORDER) {
     assert.ok(SPRITES[k], k);
     assert.ok(ANIMALS[k], k);
