@@ -4,18 +4,22 @@
 
 Ekranının alt kısmında yaşayan minik bir pixel evcil hayvan. Besle, tutup fırlat, koştur, uçur, yüzdür. Asla ölmez; unutursan sadece üzülür ve yavaşlar.
 
+**[▶ Tarayıcıda dene](https://bluegreensun.github.io/dijitalhayvan/)**, kurulum gerekmez.
+
 ![Çimde yürüyen köpek](docs/grass.png)
 ![Suda yüzen yunus](docs/water.png)
 
 ## Hayvanlar
 
-On hayvan var, ekranda aynı anda bir tane olur. Diğerleri **Ahır**'da dinlenir (orada 4 kat daha yavaş acıkırlar).
+Sevimli (cozy, chibi) piksel tarzında on dört hayvan var, ekranda aynı anda bir tane olur. **Menüden** seçersin; diğerleri dinlenir (4 kat daha yavaş acıkırlar).
 
 ![Tüm sprite'lar](docs/sprites.png)
 
 | Hayvan | Yürür | Uçar | Yüzer | Zemin |
 |---|:-:|:-:|:-:|---|
-| Kedi, Köpek, Tilki, At, Tavuk | ✓ | | | çim |
+| Kedi, Köpek, Tilki, At, Tavuk, Domuz, Koyun | ✓ | | | çim |
+| Tavşan (zıplayarak) | ✓ | | | çim |
+| Kurbağa (zıplayarak) | ✓ | | ✓ | sen seçersin |
 | Ördek | ✓ | ✓ | ✓ | sen seçersin |
 | Papağan | ✓ | ✓ | | sen seçersin |
 | Arı | | ✓ | | sen seçersin |
@@ -28,9 +32,9 @@ On hayvan var, ekranda aynı anda bir tane olur. Diğerleri **Ahır**'da dinleni
 - Hayvanı **sürükle** ve bırak: fırlatırsın. Kuşlar ve arı havada toparlanır.
 - **Zemine tıkla**: hayvan oraya gider.
 - Farenle hayvanın **üstüne gel**: **tokluk** (turuncu) ve **mutluluk** (pembe) barları görünür.
-- **Fareyi takip et** (🐾 menü): imlecin altında bir yün yumağı çıkar, hayvan onu kovalar.
+- **İmleci kovala** (menü): imlecin altında bir yün yumağı çıkar, fare ekranın neresinde olursa olsun hayvan onu kovalar. Kapatana kadar açık kalır.
 - **Klavyeyle kontrol**: `⌘⌥P` (Windows/Linux'ta `Ctrl+Alt+P`). `←` `→` yürü, `↑` / `Boşluk` zıpla ya da yüksel, `↓` in ya da dal, `Esc` çık. Ok tuşları sadece bu mod açıkken yakalanır.
-- **Menü çubuğu / tray ikonu** 🐾: Besle, Koş, Uç, Yüz, Fareyi takip et, Klavyeyle kontrol, Zemin (çim/su), Ahır, Tutorial'ı göster, Dil, Bilgisayar açılınca başlat.
+- **Menü**: 🐾 tray ikonuna tıkla ya da **hayvana sağ tıkla**. Hayvan seç, Besle, İmleci kovala, Koş, Uç, Yüz, Klavyeyle kontrol, Zemin (çim/su), Dil, Bilgisayar açılınca başlat, Tutorial'ı göster. Tray ikonuna sağ tıklayınca hızlı menü açılır.
 
 İlk açılışta kısa bir tutorial çıkar (geçmek için ×). Hayvan ve ince zemin şeridi dışındaki her yer tıklamaları alttaki pencerelere geçirir.
 
@@ -56,6 +60,7 @@ npm start
 | `npm run preview -- cikti.png` | Tüm sprite'ları tek bir PNG'ye çizer |
 | `npm run icon` | `build/icon.png`'yi kedi sprite'ından yeniden üretir |
 | `npm run dist` | Uygulamayı işletim sistemin için `dist/` klasörüne paketler |
+| `npm run web` | Tarayıcı demosunu `site/` klasörüne derler ve http://localhost:5173 adresinde açar |
 
 ## Hayvan ekleme / değiştirme
 

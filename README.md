@@ -4,18 +4,22 @@
 
 A tiny pixel-art pet that lives at the bottom of your screen. Feed it, pick it up and throw it, make it run, fly or swim. It never dies; it just gets sad and slow when you forget it.
 
+**[▶ Try it in your browser](https://bluegreensun.github.io/dijitalhayvan/)**, no install needed.
+
 ![A dog walking on the grass strip](docs/grass.png)
 ![A dolphin swimming in the water strip](docs/water.png)
 
 ## Animals
 
-Ten animals, one on screen at a time. The others rest in the **Stable** (they get hungry 4× slower there).
+Fourteen animals in a cozy, chibi pixel style, one on screen at a time. Pick one in the **menu**; the others rest (they get hungry 4× slower).
 
 ![All sprites](docs/sprites.png)
 
 | Animal | Walks | Flies | Swims | Ground |
 |---|:-:|:-:|:-:|---|
-| Cat, Dog, Fox, Horse, Chicken | ✓ | | | grass |
+| Cat, Dog, Fox, Horse, Chicken, Pig, Sheep | ✓ | | | grass |
+| Rabbit (hops) | ✓ | | | grass |
+| Frog (hops) | ✓ | | ✓ | your choice |
 | Duck | ✓ | ✓ | ✓ | your choice |
 | Parrot | ✓ | ✓ | | your choice |
 | Bee | | ✓ | | your choice |
@@ -28,9 +32,9 @@ Ten animals, one on screen at a time. The others rest in the **Stable** (they ge
 - **Drag** the pet and let go to throw it. Birds and bees catch themselves in the air.
 - **Click the ground**: the pet goes there.
 - **Hover** the pet to see its **fullness** (orange) and **happiness** (pink) bars.
-- **Follow the mouse** (🐾 menu): a yarn ball appears under your cursor and the pet chases it.
+- **Chase the cursor** (menu): a yarn ball appears under your cursor and the pet chases it, wherever the mouse is on the screen. It stays on until you turn it off.
 - **Keyboard control**: press `⌘⌥P` (`Ctrl+Alt+P` on Windows/Linux). `←` `→` walk, `↑` / `Space` jump or fly up, `↓` land or dive, `Esc` exits. Arrow keys are only taken while this mode is on.
-- **Menu bar / tray icon** 🐾: Feed, Run, Fly, Swim, Follow the mouse, Keyboard control, Ground (grass/water), Stable, Show tutorial, Language, Open at login.
+- **Menu**: click the 🐾 tray icon or **right-click the pet**. Pick an animal, Feed, Chase the cursor, Run, Fly, Swim, Keyboard control, Ground (grass/water), Language, Open at login, Show tutorial. Right-click the tray icon for a quick menu.
 
 A short tutorial runs on first launch (click the × to skip). Everything except the pet and the thin ground strip lets your clicks through, so the window never gets in the way.
 
@@ -56,24 +60,28 @@ npm start
 | `npm run preview -- out.png` | Render every sprite into a PNG sheet |
 | `npm run icon` | Rebuild `build/icon.png` from the cat sprite |
 | `npm run dist` | Package the app for your OS into `dist/` |
+| `npm run web` | Build the browser demo into `site/` and serve it at http://localhost:5173 |
 
 ## How it works
 
 ```
 src/
-  main/        Electron main process: strip window, tray menu, stable window, save file
-  renderer/    Canvas drawing and mouse input (stage = the strip, stable = the picker)
+  main/        Electron main process: strip window, tray icon, menu window, save file
+  renderer/    Canvas drawing and mouse input (stage = the strip, menu = picker and buttons)
   game/        Pure game logic, no DOM or Electron: easy to test
     sprites/animals.js   all the pixel art, as text
     pet.js               behaviour state machine (idle, move, eat, sleep, dragged, falling)
     needs.js             hunger / happiness over time
     world.js             ground mode, food, gravity
     save.js              save file shape + time passed while closed
+web/           Browser demo: the page plays the main process, bridge.js replaces preload.cjs
 ```
 
 The strip is a transparent, always-on-top window as wide as the screen and 220 px tall, sitting just above the Dock / taskbar. It ignores the mouse until the cursor is over the pet.
 
 The save file is `save.json` in the app's user-data folder.
+
+The browser demo runs the same `src/game` and `src/renderer` code in two iframes; `web/demo.js` stands in for the main process (save in `localStorage`, menu as an in-page window). On every push to `main` the `web demo` workflow publishes it to GitHub Pages.
 
 ## Add or change an animal
 

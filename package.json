@@ -10,7 +10,9 @@
     "test": "node --test test/*.test.js",
     "preview": "node scripts/preview.js",
     "icon": "node scripts/make-icon.js",
-    "dist": "electron-builder"
+    "dist": "electron-builder",
+    "web": "node scripts/serve-web.js",
+    "build:web": "node scripts/build-web.js"
   },
   "keywords": [
     "desktop-pet",

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="A tiny pixel-art desktop pet. Try it in your browser." />
+    <title>Dijital Hayvan</title>
+    <link rel="icon" href="icon.png" />
+    <style>
+      :root { --ink: #3b2a2f; --paper: #f7efd9; --card: #fffaf0; --sun: #ffe39a; --mute: #8a7a72; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; overflow: hidden; }
+      body {
+        color: var(--ink); font: 600 13px/1.4 ui-monospace, Menlo, Consolas, monospace;
+        background: linear-gradient(#8fcbec 0%, #bfe3f2 55%, #f4e9cf 100%);
+      }
+
+      /* pixel clouds drifting on the "desktop" */
+      .cloud { position: absolute; width: 16px; height: 16px; background: #fff; opacity: .85;
+        box-shadow: 16px 0 #fff, 32px 0 #fff, 48px 0 #fff, 16px -16px #fff, 32px -16px #fff, 64px 0 #fff, 40px -24px #fff;
+        animation: drift linear infinite; }
+      @keyframes drift { from { transform: translateX(-120px); } to { transform: translateX(110vw); } }
+
+      /* fake menu bar with the tray icon */
+      .bar { position: absolute; inset: 0 0 auto; height: 28px; display: flex; align-items: center; gap: 14px;
+        padding: 0 12px; background: rgba(255, 250, 240, .7); backdrop-filter: blur(8px); z-index: 5; }
+      .bar .grow { flex: 1; }
+      .bar button { font: inherit; border: 0; background: none; cursor: pointer; padding: 2px 6px; font-size: 15px; }
+      .bar button:hover { background: rgba(59, 42, 47, .12); }
+
+      /* welcome card */
+      .welcome { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100vw - 24px));
+        background: var(--card); border: 3px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); padding: 18px 20px 16px; z-index: 2; }
+      .welcome.hidden { display: none; }
+      .welcome h1 { margin: 0 0 8px; font-size: 22px; letter-spacing: 1px; }
+      .welcome p { margin: 0 0 12px; font-weight: 400; }
+      .welcome .note { color: var(--mute); font-size: 12px; }
+      .welcome .x { position: absolute; top: 6px; right: 8px; font: inherit; font-size: 18px; border: 0; background: none;
+        color: var(--mute); cursor: pointer; }
+      .row { display: flex; flex-wrap: wrap; gap: 8px; }
+      .btn { font: inherit; color: var(--ink); background: var(--card); border: 3px solid var(--ink); padding: 8px 12px;
+        cursor: pointer; box-shadow: 3px 3px 0 var(--ink); text-decoration: none; }
+      .btn:hover { background: #fff3cf; }
+      .btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+      .btn.main { background: var(--sun); }
+
+      /* the strip: same size as the app's window */
+      #stage { position: absolute; left: 0; bottom: 0; width: 100%; height: 220px; border: 0; z-index: 3;
+        background: transparent; color-scheme: normal; }
+
+      /* the menu window */
+      .menu { position: fixed; inset: 0; display: none; background: rgba(59, 42, 47, .25); z-index: 10; }
+      .menu.open { display: block; }
+      .menuWin { position: absolute; left: 50%; top: 50%; transform-origin: center; border: 3px solid var(--ink);
+        box-shadow: 8px 8px 0 var(--ink); background: var(--paper); }
+      .titlebar { height: 30px; display: flex; align-items: center; justify-content: center; position: relative;
+        background: #efe3c4; border-bottom: 3px solid var(--ink); }
+      .titlebar button { position: absolute; left: 8px; width: 14px; height: 14px; border-radius: 50%; padding: 0;
+        border: 2px solid var(--ink); background: #ff6d5e; cursor: pointer; }
+      #menuFrame { display: block; width: 720px; height: 690px; border: 0; }
+    </style>
+  </head>
+  <body>
+    <div class="cloud" style="top: 120px; animation-duration: 90s; animation-delay: -30s"></div>
+    <div class="cloud" style="top: 260px; animation-duration: 140s; animation-delay: -100s; transform: scale(.7)"></div>
+    <div class="cloud" style="top: 70px; animation-duration: 120s; animation-delay: -70s"></div>
+
+    <div class="bar">
+      <strong id="appName"></strong>
+      <span class="grow"></span>
+      <button id="tray" aria-label="Menu">🐾</button>
+      <span id="clock"></span>
+    </div>
+
+    <div class="welcome" id="welcome">
+      <button class="x" id="welcomeClose">×</button>
+      <h1 id="welcomeTitle"></h1>
+      <p id="lead"></p>
+      <div class="row">
+        <button class="btn main" id="openMenu"></button>
+        <a class="btn" id="download" target="_blank" rel="noopener"></a>
+        <a class="btn" id="source" target="_blank" rel="noopener"></a>
+      </div>
+      <p class="note" style="margin: 12px 0 0" id="note"></p>
+    </div>
+
+    <iframe id="stage" title="Pet" allowtransparency="true"></iframe>
+
+    <div class="menu" id="menu">
+      <div class="menuWin" id="menuWin">
+        <div class="titlebar"><button id="menuClose"></button><span id="menuTitle"></span></div>
+        <iframe id="menuFrame" title="Menu"></iframe>
+      </div>
+    </div>
+
+    <script type="module" src="demo.js"></script>
+  </body>
+</html>
