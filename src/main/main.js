@@ -95,6 +95,15 @@ function openMenu() {
   stage?.webContents.send('cmd', { type: 'menu-opened' });
 }
 
+/** The menu page tells us how tall it is (some languages need more room). */
+function fitMenuHeight(h) {
+  if (!menu || !Number.isFinite(h)) return;
+  const max = screen.getDisplayMatching(menu.getBounds()).workAreaSize.height - 40;
+  const height = Math.round(Math.max(400, Math.min(max, h)));
+  const [w, now] = menu.getContentSize();
+  if (height !== now) menu.setContentSize(w, height);
+}
+
 const menuState = () => ({
   save,
   strings,
@@ -187,6 +196,7 @@ ipcMain.on('menu:cmd', (_e, { type, value }) => {
   }
   if (type === 'quit') return app.quit();
   if (type === 'update') return update && shell.openExternal(update.url);
+  if (type === 'size') return fitMenuHeight(value);
   command(type, value);
 });
 ipcMain.on('stage:hit', (_e, next) => (hit = next));

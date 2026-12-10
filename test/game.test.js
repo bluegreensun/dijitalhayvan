@@ -7,6 +7,7 @@ import { decay, feed, isSad, HUNGER_PER_HOUR, RESTING_FACTOR } from '../src/game
 import { newSave, normalize, catchUp } from '../src/game/save.js';
 import { createWorld, groundTop, dropFood, updateFoods, dropBall, updateBall } from '../src/game/world.js';
 import * as P from '../src/game/pet.js';
+import { STRINGS, LANGS, stringsFor } from '../src/game/i18n.js';
 import { isNewer, updateFrom } from '../src/game/version.js';
 import { VOICES, EFFECTS, soundLength } from '../src/game/sounds.js';
 import { bondLevel, bondProgress, addBondTime, addCare, BOND_LEVELS, CARE_PER_DAY } from '../src/game/bond.js';
@@ -475,4 +476,31 @@ test('only a newer, published GitHub release counts as an update', () => {
   assert.equal(updateFrom({ ...rel, prerelease: true }, '0.1.0'), null);
   assert.equal(updateFrom({ ...rel, html_url: 'https://evil.example/x' }, '0.1.0'), null);
   assert.equal(updateFrom({ message: 'Not Found' }, '0.1.0'), null);
+});
+
+// ---- languages -----------------------------------------------------------------------------
+
+test('every language has every text, with the same placeholders', () => {
+  const keys = (o, pre = '') => Object.entries(o).flatMap(([k, v]) => (typeof v === 'object' ? keys(v, `${pre}${k}.`) : [`${pre}${k}`]));
+  const get = (o, path) => path.split('.').reduce((a, k) => a?.[k], o);
+  const want = keys(STRINGS.en).filter((k) => k !== 'dir');
+  for (const [code] of LANGS) {
+    const lang = STRINGS[code];
+    assert.ok(lang, `${code} missing`);
+    for (const k of want) {
+      const v = get(lang, k);
+      assert.ok(typeof v === 'string' && v.trim(), `${code}: ${k} missing`);
+      for (const ph of ['{v}', '{n}']) assert.equal(v.includes(ph), get(STRINGS.en, k).includes(ph), `${code}: ${k} placeholder`);
+    }
+  }
+  assert.equal(Object.keys(STRINGS).length, LANGS.length);
+});
+
+test('system locales pick the right language, unknown ones fall back to English', () => {
+  assert.equal(stringsFor('de-AT'), STRINGS.de);
+  assert.equal(stringsFor('ja-JP'), STRINGS.ja);
+  assert.equal(stringsFor('ar-SA').dir, 'rtl');
+  assert.equal(stringsFor('xx'), STRINGS.en);
+  assert.equal(normalize({ lang: 'ja' }).lang, 'ja');
+  assert.equal(normalize({ lang: 'klingon' }).lang, null);
 });

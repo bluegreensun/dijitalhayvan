@@ -2,6 +2,7 @@
 import { SPRITES } from '../game/sprites/animals.js';
 import { ANIMALS, ANIMAL_ORDER, canChangeMode } from '../game/animals.js';
 import { spriteSize } from '../game/sprite.js';
+import { LANGS } from '../game/i18n.js';
 import { bondLevel, bondProgress, BOND_LEVELS } from '../game/bond.js';
 import { drawSprite } from './pixels.js';
 
@@ -34,6 +35,7 @@ function setBar(el, value) {
 
 // ---- static text ------------------------------------------------------------
 document.title = t.menuTitle;
+document.documentElement.dir = t.dir || 'ltr';
 $('lHunger').textContent = t.hunger;
 $('lHappy').textContent = t.happiness;
 $('lBond').textContent = t.bond;
@@ -88,7 +90,9 @@ function segmented(el, options, onPick) {
     });
 }
 const groundSeg = segmented($('ground'), [['grass', `🌱 ${t.grass}`], ['water', `💧 ${t.water}`]], (m) => cmd('mode', m));
-const langSeg = segmented($('lang'), [[null, t.system], ['tr', 'Türkçe'], ['en', 'English']], (l) => cmd('lang', l));
+for (const [code, name] of [['', t.system], ...LANGS]) $('lang').add(new Option(name, code));
+$('lang').addEventListener('change', (e) => cmd('lang', e.target.value || null));
+const langSeg = (lang) => ($('lang').value = lang || '');
 
 // ---- animal picker ------------------------------------------------------------
 const cards = {};
@@ -141,3 +145,8 @@ function render(s) {
 
 render(state);
 api.on('menu:state', render);
+
+// Tell the window how tall the page is, so long languages are not cut off.
+const reportSize = () => cmd('size', Math.ceil(document.body.getBoundingClientRect().height));
+document.fonts?.ready.then(reportSize);
+new ResizeObserver(reportSize).observe(document.body);

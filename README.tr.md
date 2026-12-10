@@ -39,7 +39,7 @@ Sevimli (cozy, chibi) piksel tarzında on dört hayvan var, ekranda aynı anda b
 - Farenle hayvanın **üstüne gel**: **tokluk** (turuncu) ve **mutluluk** (pembe) barları görünür.
 - **İmleci kovala** (menü): imlecin altında bir yün yumağı çıkar, fare ekranın neresinde olursa olsun hayvan onu kovalar. Kapatana kadar açık kalır.
 - **Klavyeyle kontrol**: `⌘⌥P` (Windows/Linux'ta `Ctrl+Alt+P`). `←` `→` yürü, `↑` / `Boşluk` zıpla ya da yüksel, `↓` in ya da dal, `Esc` çık. Ok tuşları sadece bu mod açıkken yakalanır.
-- **Menü**: 🐾 tray ikonuna tıkla ya da **hayvana sağ tıkla**. Hayvan seç, Favori yemeği, Mama, İkram, Top at, İmleci kovala, Koş, Uç, Yüz, Klavyeyle kontrol, Zemin (çim/su), Dil, Sesler, Bilgisayar açılınca başlat, Tutorial'ı göster. Tray ikonuna sağ tıklayınca hızlı menü açılır.
+- **Menü**: 🐾 tray ikonuna tıkla ya da **hayvana sağ tıkla**. Hayvan seç, Favori yemeği, Mama, İkram, Top at, İmleci kovala, Koş, Uç, Yüz, Klavyeyle kontrol, Zemin (çim/su), Dil (Türkçe, English, Deutsch, Español, Français, 日本語, العربية), Sesler, Bilgisayar açılınca başlat, Tutorial'ı göster. Tray ikonuna sağ tıklayınca hızlı menü açılır.
 
 İlk açılışta kısa bir tutorial çıkar (geçmek için ×). Hayvan ve ince zemin şeridi dışındaki her yer tıklamaları alttaki pencerelere geçirir.
 
@@ -85,7 +85,7 @@ python3 .claude/skills/pixel-art-studio/scripts/quality_check.py /tmp/frames/cat
 
 "Pillow shading" uyarısı dış hatlı sprite'ların çoğunda çıkar; ona göre değişiklik yapmadan önce gözünle kontrol et.
 
-Çeviriler de memnuniyetle kabul edilir: `src/game/i18n.js` içindeki `en` bloğunu kopyala.
+Çeviriler de memnuniyetle kabul edilir: `src/game/i18n.js` içindeki `en` bloğunu kopyala ve dili `LANGS` listesine ekle (sağdan sola yazılan diller için `dir: 'rtl'`); `npm test` eksik metin olup olmadığını kontrol eder. Almanca, İspanyolca, Fransızca, Japonca ve Arapça metinleri yapay zekâ yazdı: ana dili bu olanların düzeltmeleri çok değerli.
 
 ## Lisans
 

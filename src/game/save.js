@@ -1,6 +1,7 @@
 // Save file shape and the "time passed while the app was closed" rule.
 import { ANIMAL_ORDER, modeFor } from './animals.js';
 import { decay, freshNeeds, RESTING_FACTOR } from './needs.js';
+import { LANGS } from './i18n.js';
 
 export const SAVE_VERSION = 1;
 
@@ -36,7 +37,7 @@ export function normalize(save, now = Date.now()) {
     active,
     mode: modeFor(active, mode),
     pets,
-    lang: ['tr', 'en'].includes(save.lang) ? save.lang : null,
+    lang: LANGS.some(([code]) => code === save.lang) ? save.lang : null,
     tutorial: Number.isInteger(save.tutorial) && save.tutorial > 0 ? save.tutorial : 0,
     follow: save.follow === true,
     sound: save.sound === true,

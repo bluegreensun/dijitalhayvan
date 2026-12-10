@@ -490,8 +490,10 @@ function drawMenuButton() {
   menuRect = { x: x - 2, y: y - 2, w: w + 7, h: h + 7 };
 }
 
+const BUBBLE_FONT = 'bold 13px ui-monospace, Menlo, Consolas, monospace';
+const ARABIC_FONT = 'bold 14px "Geeza Pro", "Noto Sans Arabic", "Segoe UI", sans-serif'; // joined-up letters
 function drawBubble(text, closable) {
-  ctx.font = 'bold 13px ui-monospace, Menlo, Consolas, monospace';
+  ctx.font = strings.dir === 'rtl' ? ARABIC_FONT : BUBBLE_FONT;
   const pad = 8;
   const close = closable ? 18 : 0;
   const w = Math.ceil(ctx.measureText(text).width) + pad * 2 + close;
@@ -514,7 +516,10 @@ function drawBubble(text, closable) {
   }
   ctx.fillStyle = '#2a2320';
   ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.direction = strings.dir || 'ltr'; // Arabic reads right to left
   ctx.fillText(text, x + pad, y + h / 2 + 1);
+  ctx.direction = 'ltr';
   if (!closable) return null;
   ctx.fillStyle = '#8a7f74';
   ctx.fillText('×', x + w - close - 2, y + h / 2 + 1);

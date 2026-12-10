@@ -30,6 +30,51 @@ const PAGE = {
     source: 'GitHub',
     close: 'Close',
   },
+  de: {
+    title: 'Digitales Haustier — Browser-Demo',
+    lead: 'Ein kleines Pixel-Haustier, das unten auf deinem Bildschirm wohnt. Klick es an, zieh und wirf es, füttere es; lass es rennen, fliegen und schwimmen.',
+    note: 'Das ist eine Demo: In der App lebt das Haustier über allen Fenstern, direkt über dem Dock / der Taskleiste.',
+    menu: '🐾 Menü öffnen',
+    download: '⬇ App herunterladen',
+    source: 'GitHub',
+    close: 'Schließen',
+  },
+  es: {
+    title: 'Mascota Digital — demo en el navegador',
+    lead: 'Una pequeña mascota pixelada que vive en la parte de abajo de tu pantalla. Haz clic, arrástrala y lánzala, dale de comer; haz que corra, vuele y nade.',
+    note: 'Esto es una demo: en la aplicación la mascota vive encima de todas las ventanas, justo sobre el Dock / la barra de tareas.',
+    menu: '🐾 Abrir el menú',
+    download: '⬇ Descargar la aplicación',
+    source: 'GitHub',
+    close: 'Cerrar',
+  },
+  fr: {
+    title: 'Animal Numérique — démo dans le navigateur',
+    lead: 'Un petit animal en pixels qui vit en bas de ton écran. Clique dessus, attrape-le et lance-le, nourris-le ; fais-le courir, voler et nager.',
+    note: 'Ceci est une démo : dans l’application, l’animal vit au-dessus de toutes les fenêtres, juste au-dessus du Dock / de la barre des tâches.',
+    menu: '🐾 Ouvrir le menu',
+    download: '⬇ Télécharger l’application',
+    source: 'GitHub',
+    close: 'Fermer',
+  },
+  ja: {
+    title: 'デジタルペット — ブラウザ版デモ',
+    lead: '画面のいちばん下に住む、小さなピクセルのペット。クリックしたり、つかんで投げたり、ごはんをあげたり。走って、飛んで、泳ぎます。',
+    note: 'これはデモです。アプリでは、ペットはすべてのウィンドウの上、Dock / タスクバーのすぐ上に住んでいます。',
+    menu: '🐾 メニューを開く',
+    download: '⬇ アプリをダウンロード',
+    source: 'GitHub',
+    close: '閉じる',
+  },
+  ar: {
+    title: 'الحيوان الرقمي — عرض تجريبي في المتصفح',
+    lead: 'حيوان صغير بالبكسل يعيش في أسفل شاشتك. انقر عليه، اسحبه وارمه، أطعمه؛ دعه يركض ويطير ويسبح.',
+    note: 'هذا عرض تجريبي: في التطبيق يعيش الحيوان فوق كل النوافذ، فوق شريط Dock / شريط المهام مباشرة.',
+    menu: '🐾 فتح القائمة',
+    download: '⬇ تنزيل التطبيق',
+    source: 'GitHub',
+    close: 'إغلاق',
+  },
 };
 
 // ---- save ---------------------------------------------------------------------
@@ -59,7 +104,7 @@ addEventListener('pagehide', persist);
 
 const langOf = (s) => s.lang || navigator.language || 'en';
 let strings = stringsFor(langOf(save));
-const pageText = () => (String(langOf(save)).toLowerCase().startsWith('tr') ? PAGE.tr : PAGE.en);
+const pageText = () => PAGE[String(langOf(save)).toLowerCase().slice(0, 2)] || PAGE.en;
 
 // ---- the "main process" the frames talk to (see web/bridge.js) --------------------
 let following = false;
@@ -115,6 +160,7 @@ function onMenuCmd({ type, value }) {
   if (type === 'login') return;
   if (type === 'quit') return closeMenu();
   if (type === 'tutorial') closeMenu();
+  if (type === 'size') return (menuHeight = Math.max(400, Math.min(1200, Number(value) || 730))), fitMenu();
   command(type, value);
 }
 
@@ -158,9 +204,11 @@ function onKey(e) {
 addEventListener('keydown', onKey);
 
 // ---- the menu window ----------------------------------------------------------------
+let menuHeight = 730; // the menu page reports its real height (longer in some languages)
 function fitMenu() {
   const win = $('menuWin');
-  const scale = Math.min(1, (innerWidth - 24) / 720, (innerHeight - 40) / (730 + 30));
+  $('menuFrame').style.height = `${menuHeight}px`;
+  const scale = Math.min(1, (innerWidth - 24) / 720, (innerHeight - 40) / (menuHeight + 30));
   win.style.transform = `translate(-50%, -50%) scale(${scale})`;
 }
 function openMenu() {
@@ -183,6 +231,7 @@ $('welcomeClose').addEventListener('click', () => $('welcome').classList.add('hi
 function renderPage() {
   const p = pageText();
   document.documentElement.lang = String(langOf(save)).slice(0, 2);
+  document.documentElement.dir = strings.dir || 'ltr';
   document.title = p.title;
   $('appName').textContent = strings.appName;
   $('menuTitle').textContent = strings.menuTitle;

@@ -1,4 +1,5 @@
 // Menu bar / system tray icon and its menu.
+import { LANGS } from '../game/i18n.js';
 import { Tray, Menu, nativeImage, app } from 'electron';
 import { ANIMALS, canChangeMode } from '../game/animals.js';
 
@@ -87,11 +88,7 @@ export function createTray(h) {
         { label: `💡 ${t.showTutorial}`, click: () => h.command('tutorial') },
         {
           label: t.language,
-          submenu: [
-            [null, t.system],
-            ['tr', 'Türkçe'],
-            ['en', 'English'],
-          ].map(([lang, label]) => ({
+          submenu: [[null, t.system], ...LANGS].map(([lang, label]) => ({
             label,
             type: 'radio',
             checked: save.lang === lang,

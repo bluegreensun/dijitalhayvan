@@ -39,7 +39,7 @@ Fourteen animals in a cozy, chibi pixel style, one on screen at a time. Pick one
 - **Hover** the pet to see its **fullness** (orange) and **happiness** (pink) bars.
 - **Chase the cursor** (menu): a yarn ball appears under your cursor and the pet chases it, wherever the mouse is on the screen. It stays on until you turn it off.
 - **Keyboard control**: press `⌘⌥P` (`Ctrl+Alt+P` on Windows/Linux). `←` `→` walk, `↑` / `Space` jump or fly up, `↓` land or dive, `Esc` exits. Arrow keys are only taken while this mode is on.
-- **Menu**: click the 🐾 tray icon or **right-click the pet**. Pick an animal, Favourite food, Plain food, Treat, Throw a ball, Chase the cursor, Run, Fly, Swim, Keyboard control, Ground (grass/water), Language, Sounds, Open at login, Show tutorial. Right-click the tray icon for a quick menu.
+- **Menu**: click the 🐾 tray icon or **right-click the pet**. Pick an animal, Favourite food, Plain food, Treat, Throw a ball, Chase the cursor, Run, Fly, Swim, Keyboard control, Ground (grass/water), Language (Türkçe, English, Deutsch, Español, Français, 日本語, العربية), Sounds, Open at login, Show tutorial. Right-click the tray icon for a quick menu.
 
 A short tutorial runs on first launch (click the × to skip). Everything except the pet and the thin ground strip lets your clicks through, so the window never gets in the way.
 
@@ -106,7 +106,7 @@ python3 .claude/skills/pixel-art-studio/scripts/quality_check.py /tmp/frames/cat
 
 Its "pillow shading" warning fires on most outlined sprites; check it with your eyes before acting on it.
 
-Translations are welcome too: copy the `en` block in `src/game/i18n.js`.
+Translations are welcome too: copy the `en` block in `src/game/i18n.js` and add the language to `LANGS` (add `dir: 'rtl'` for right-to-left scripts); `npm test` checks that nothing is missing. The German, Spanish, French, Japanese and Arabic texts were machine-written: corrections from native speakers are very welcome.
 
 ## License
 
