@@ -20,6 +20,7 @@ const PAGE = {
     download: '⬇ Uygulamayı indir',
     source: 'GitHub',
     close: 'Kapat',
+    phone: 'Dijital Hayvan bir masaüstü uygulaması: telefonda çalışmaz. Denemek için bu sayfayı bilgisayarında aç.',
   },
   en: {
     title: 'Digital Pet — browser demo',
@@ -29,6 +30,7 @@ const PAGE = {
     download: '⬇ Download the app',
     source: 'GitHub',
     close: 'Close',
+    phone: 'Digital Pet is a desktop app, it does not work on phones. Open this page on your computer to try it.',
   },
   de: {
     title: 'Digitales Haustier — Browser-Demo',
@@ -38,6 +40,7 @@ const PAGE = {
     download: '⬇ App herunterladen',
     source: 'GitHub',
     close: 'Schließen',
+    phone: 'Digitales Haustier ist eine Desktop-App und läuft nicht auf Handys. Öffne diese Seite am Computer, um es auszuprobieren.',
   },
   es: {
     title: 'Mascota Digital — demo en el navegador',
@@ -47,6 +50,7 @@ const PAGE = {
     download: '⬇ Descargar la aplicación',
     source: 'GitHub',
     close: 'Cerrar',
+    phone: 'Mascota Digital es una aplicación de escritorio y no funciona en el móvil. Abre esta página en tu ordenador para probarla.',
   },
   fr: {
     title: 'Animal Numérique — démo dans le navigateur',
@@ -56,6 +60,7 @@ const PAGE = {
     download: '⬇ Télécharger l’application',
     source: 'GitHub',
     close: 'Fermer',
+    phone: 'Animal Numérique est une application de bureau, elle ne fonctionne pas sur téléphone. Ouvre cette page sur ton ordinateur pour l’essayer.',
   },
   ja: {
     title: 'デジタルペット — ブラウザ版デモ',
@@ -65,6 +70,7 @@ const PAGE = {
     download: '⬇ アプリをダウンロード',
     source: 'GitHub',
     close: '閉じる',
+    phone: 'デジタルペットはパソコン用のアプリで、スマートフォンでは動きません。パソコンでこのページを開いて試してください。',
   },
   ar: {
     title: 'الحيوان الرقمي — عرض تجريبي في المتصفح',
@@ -74,6 +80,7 @@ const PAGE = {
     download: '⬇ تنزيل التطبيق',
     source: 'GitHub',
     close: 'إغلاق',
+    phone: 'الحيوان الرقمي تطبيق لسطح المكتب ولا يعمل على الهاتف. افتح هذه الصفحة على حاسوبك لتجربته.',
   },
 };
 
@@ -247,10 +254,22 @@ function renderPage() {
 }
 renderPage();
 
+// Phones and tablets: this is a desktop app, so no pet here, just a note.
+// (add ?phone to the address to preview this on a computer)
+const isPhone =
+  new URLSearchParams(location.search).has('phone') ||
+  (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches);
+if (isPhone) {
+  document.body.classList.add('phone');
+  $('lead').textContent = pageText().phone;
+}
+
 const clock = () => ($('clock').textContent = new Date().toLocaleTimeString(langOf(save), { hour: '2-digit', minute: '2-digit' }));
 clock();
 setInterval(clock, 10000);
 
 // The frames load only now, so __dhHost exists when their bridge runs.
-$('stage').src = 'renderer/stage.html';
-$('menuFrame').src = 'renderer/menu.html';
+if (!isPhone) {
+  $('stage').src = 'renderer/stage.html';
+  $('menuFrame').src = 'renderer/menu.html';
+}
