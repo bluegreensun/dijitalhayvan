@@ -348,6 +348,7 @@ function petFrame() {
   let bob = 0;
   if (pet.loco === 'fly' && pet.state !== 'sleep') {
     frame = Math.floor(clock / 0.1) % 2 ? (sprite.flap ? 'flap' : 'step') : 'base';
+    if (pet.state === 'eat' && sprite.eat && frame === 'base') frame = 'eat'; // hovering and nibbling
     if (!moving) bob = Math.round(Math.sin(clock * 5) * 1) * PET_SCALE;
   } else if (pet.state === 'falling' && ANIMALS[pet.kind].canFly) {
     frame = Math.floor(clock / 0.06) % 2 ? 'flap' : 'base';

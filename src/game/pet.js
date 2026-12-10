@@ -13,7 +13,7 @@ import { GRAVITY, groundTop, restY, removeFood } from './world.js';
 const EAT_TIME = 1.6;
 const YAWN_TIME = 1.6;
 const HAPPY_TIME = 1.2;
-const canYawn = (pet) => Boolean(SPRITES[pet.kind].yawn) && pet.loco === 'walk';
+const canYawn = (pet) => Boolean(SPRITES[pet.kind].yawn) && pet.loco !== 'fly';
 const REACH = 10; // px: close enough to a target
 
 export function petSize(kind, scale) {

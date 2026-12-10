@@ -10,7 +10,7 @@
 //    turns into a happy arch (^) by itself.
 //  - Extra frames are written as overrides: { rowIndex: 'replacement row' }.
 //    `step` = second walking/swimming frame, `flap` = wings-up frame,
-//    `eat` = mouth open, `yawn` = mouth wide open (both optional; 'm' is the
+//    `eat` = mouth open, `yawn` = mouth wide open (both optional; 'q' is the
 //    inside of the mouth). Sleeping (lying down) is made automatically from
 //    `legRows`; draw a `sleep` pose only to replace it.
 //  - `legRows` = how many rows at the bottom are legs (hidden while flying).
@@ -24,8 +24,8 @@ const M = '#7a2e3a'; // inside of an open mouth
 
 export const SPRITES = {
   cat: {
-    palette: { k: K, e: E, o: '#f2a65a', s: '#d77f3c', w: '#fff3e0', c: '#f5a3a3', n: '#e0707a', m: M },
-    flat: 'scnm',
+    palette: { k: K, e: E, o: '#f2a65a', s: '#d77f3c', w: '#fff3e0', c: '#f5a3a3', n: '#e0707a', q: M },
+    flat: 'scnq',
     base: [
       '.... .... .... .k.. .... k...',
       '.... .... .... kok. ...k ok..',
@@ -59,19 +59,19 @@ export const SPRITES = {
     },
     // mouth open (eating) and wide open (yawning); eyes close by themselves
     eat: {
-      11: 'kooo ooos ooso oooo ooww mm..',
+      11: 'kooo ooos ooso oooo ooww qq..',
     },
     yawn: {
-      10: 'kooo ooos ooso oooo ooww mmm.',
-      11: 'kooo ooos ooso oooo oowm mn..',
+      10: 'kooo ooos ooso oooo ooww qqq.',
+      11: 'kooo ooos ooso oooo oowq qn..',
       12: '.koo oooo oooo oooo ooww wk..',
     },
     legRows: 2,
   },
 
   dog: {
-    palette: { k: K, e: E, o: '#ddb07c', d: '#9b6b43', w: '#fff3e0', c: '#f5a3a3', n: '#4a3a33', t: '#e86a6a', m: M },
-    flat: 'cntm',
+    palette: { k: K, e: E, o: '#ddb07c', d: '#9b6b43', w: '#fff3e0', c: '#f5a3a3', n: '#4a3a33', t: '#e86a6a', q: M },
+    flat: 'cntq',
     base: [
       '.... .... .... ..kk kkkk kk.. ...',
       '.... .... .... .kdo oooo ook. ...',
@@ -102,19 +102,19 @@ export const SPRITES = {
       17: '.... ..kk .kk. .kk. kk.. .... ...',
     },
     eat: {
-      9: '..ko oooo oooo oooo ooow wwww mm.',
+      9: '..ko oooo oooo oooo ooow wwww qq.',
     },
     yawn: {
-      8: '..ko oood dddd oodo oocw wwmm mm.',
-      9: '..ko oooo oooo oooo ooow wmtt ...',
+      8: '..ko oood dddd oodo oocw wwqq qq.',
+      9: '..ko oooo oooo oooo ooow wqtt ...',
       10: '..ko oooo oooo oooo oooo wwww k..',
     },
     legRows: 2,
   },
 
   fox: {
-    palette: { k: K, e: E, o: '#ef8a45', w: '#fff3e0', d: '#5a3a2e', c: '#f5a3a3' },
-    flat: 'c',
+    palette: { k: K, e: E, o: '#ef8a45', w: '#fff3e0', d: '#5a3a2e', c: '#f5a3a3', q: M },
+    flat: 'cq',
     base: [
       '.... .... .... .... k... ...k ....',
       '.... .... .... ...k ok.. ..ko k...',
@@ -152,12 +152,19 @@ export const SPRITES = {
       18: '.... ...k ddkd dkkd dkww k... ....',
       19: '.... .... kk.k k..k k.kk .... ....',
     },
+    eat: {
+      11: '.koooooooooooooooowwwwwwwqq.',
+    },
+    yawn: {
+      11: '.koooooooooooooooowwwwwqqqq.',
+      12: '..kkoooooooooooooowwwwwqck..',
+    },
     legRows: 2,
   },
 
   horse: {
-    palette: { k: K, e: E, o: '#c08355', m: '#5e3b2a', h: '#4a3a33', w: '#f2dcc4', c: '#f5a3a3' },
-    flat: 'hc',
+    palette: { k: K, e: E, o: '#c08355', m: '#5e3b2a', h: '#4a3a33', w: '#f2dcc4', c: '#f5a3a3', q: M },
+    flat: 'hcq',
     base: [
       '.... .... .... .... ...k k... ....',
       '.... .... .... .... ..ko okkk ....',
@@ -193,12 +200,19 @@ export const SPRITES = {
       22: '.... .khh khhk ..kh hkhh k... ....',
       23: '.... ..kk .kk. ...k k.kk .... ....',
     },
+    eat: {
+      8: '........kkkkkkkkommoocwwwqq.',
+    },
+    yawn: {
+      8: '........kkkkkkkkommoocwqqqq.',
+      9: '...k..kkooooooooommoooowqck.',
+    },
     legRows: 5,
   },
 
   chicken: {
-    palette: { k: K, e: E, w: '#fffaf0', g: '#ebe1cf', r: '#e8545a', y: '#f5b041', c: '#f5a3a3' },
-    flat: 'ryc',
+    palette: { k: K, e: E, w: '#fffaf0', g: '#ebe1cf', r: '#e8545a', y: '#f5b041', c: '#f5a3a3', q: M },
+    flat: 'rycq',
     base: [
       '.... .... ..k. ....',
       '.... .... .krk ....',
@@ -224,12 +238,22 @@ export const SPRITES = {
       16: '...k yyk. kyyk ....',
       17: '.... kk.. .kk. ....',
     },
+    eat: {
+      7: 'kwkkwwwwwwwewyyk',
+      8: 'kwwwwwwwwwwwwqq.',
+      9: 'kwwwwgggwwcwwyk.',
+    },
+    yawn: {
+      6: '.k..kkwwwwwewyyk',
+      7: 'kwkkwwwwwwwewqq.',
+      8: 'kwwwwwwwwwwwwyyk',
+    },
     legRows: 2,
   },
 
   duck: {
-    palette: { k: K, e: E, y: '#f9d85c', l: '#fff1a8', o: '#f39c3d', c: '#f5a3a3', m: M },
-    flat: 'ocm',
+    palette: { k: K, e: E, y: '#f9d85c', l: '#fff1a8', o: '#f39c3d', c: '#f5a3a3', q: M },
+    flat: 'ocq',
     base: [
       '.... .... ..kk .... ..',
       '.... .... kkyy kk.. ..',
@@ -266,15 +290,15 @@ export const SPRITES = {
       10: 'kyyy yyyy yyyy yyk. ..',
     },
     eat: {
-      6: '.k.k kyyy yyyy yymm m.',
+      6: '.k.k kyyy yyyy yyqq q.',
       7: 'kyky yyyy yyyc yyoo k.',
       8: 'kyyy llll lyyy ykk. ..',
     },
     yawn: {
       3: '.... ...k yyyy yykk k.',
       4: '.... ..ky yyyy eyoo ok',
-      5: '.... .kky yyyy eymm m.',
-      6: '.k.k kyyy yyyy yymm m.',
+      5: '.... .kky yyyy eyqq q.',
+      6: '.k.k kyyy yyyy yyqq q.',
       7: 'kyky yyyy yyyc yyoo k.',
       8: 'kyyy llll lyyy ykk. ..',
     },
@@ -282,8 +306,8 @@ export const SPRITES = {
   },
 
   parrot: {
-    palette: { k: K, e: E, g: '#5cc46a', d: '#3e9a54', y: '#f5c34a', b: '#4f8ee0', r: '#e8545a', c: '#ffd27a' },
-    flat: 'yc',
+    palette: { k: K, e: E, g: '#5cc46a', d: '#3e9a54', y: '#f5c34a', b: '#4f8ee0', r: '#e8545a', c: '#ffd27a', q: M },
+    flat: 'ycq',
     base: [
       '.... .... .k.. ...',
       '.... ..kk krk. ...',
@@ -321,12 +345,20 @@ export const SPRITES = {
       13: '...k gggg gggk ...',
       14: '...k gggg gggk ...',
     },
+    eat: {
+      6: '....kgggggggqq.',
+    },
+    yawn: {
+      6: '....kgggggggqq.',
+      7: '...kgggggcggqyk',
+      8: '...kddddgggkkk.',
+    },
     legRows: 0,
   },
 
   bee: {
-    palette: { k: K, e: E, y: '#f9d85c', b: '#7a5636', w: '#e6f6ff', c: '#f5a3a3' },
-    flat: 'c',
+    palette: { k: K, e: E, y: '#f9d85c', b: '#7a5636', w: '#e6f6ff', c: '#f5a3a3', q: M },
+    flat: 'cq',
     base: [
       '.... .... .... ....',
       '.... .... .... ....',
@@ -353,12 +385,16 @@ export const SPRITES = {
       5: '.... kwwk wwk. .kbk',
       6: '...k kbby ybbk kbk.',
     },
+    eat: {
+      11: '.kyyybbyybbyyqk.',
+      12: '..kyybbyybbyqk..',
+    },
     legRows: 0,
   },
 
   fish: {
-    palette: { k: K, e: E, o: '#ff9a5a', l: '#ffd2a3', f: '#f26d4f', c: '#f5a3a3' },
-    flat: 'c',
+    palette: { k: K, e: E, o: '#ff9a5a', l: '#ffd2a3', f: '#f26d4f', c: '#f5a3a3', q: M },
+    flat: 'cq',
     base: [
       '.... .... ..k. .... ...',
       '.... .... .kfk .... ...',
@@ -385,12 +421,19 @@ export const SPRITES = {
       10: '.kk. .kkl llll lllk k..',
       11: '.... ...k kkkk kkk. ...',
     },
+    eat: {
+      7: '..kfoooooooooooooq.',
+    },
+    yawn: {
+      6: '..kfooooooooooeooq.',
+      7: '..kfooooooooooooqq.',
+    },
     legRows: 0,
   },
 
   dolphin: {
-    palette: { k: K, e: E, g: '#86a9d6', l: '#e6eef8', c: '#f5a3a3' },
-    flat: 'c',
+    palette: { k: K, e: E, g: '#86a9d6', l: '#e6eef8', c: '#f5a3a3', q: M },
+    flat: 'cq',
     base: [
       '.... .... .... .k.. .... .... ...',
       '.kkk .... .... kgk. .kkk k... ...',
@@ -413,12 +456,19 @@ export const SPRITES = {
       3: '.kkk ..kk kggg gggg gggg gggk ...',
       6: 'kggg gggg gggg gggg gggg gegg kk.',
     },
+    eat: {
+      8: 'kgggggglllllllllllllclllqq.',
+    },
+    yawn: {
+      8: 'kgggggglllllllllllllclqqqq.',
+      9: 'kgggkkgllllllllllllllllcqk.',
+    },
     legRows: 0,
   },
 
   rabbit: {
-    palette: { k: K, e: E, o: '#d8bfa4', w: '#fff6ec', p: '#f3a6b4', c: '#f5a3a3', n: '#e0707a' },
-    flat: 'pcn',
+    palette: { k: K, e: E, o: '#d8bfa4', w: '#fff6ec', p: '#f3a6b4', c: '#f5a3a3', n: '#e0707a', q: M },
+    flat: 'pcnq',
     base: [
       '.... .... .... .... ....',
       '.... .... ...k k..k ....',
@@ -465,12 +515,19 @@ export const SPRITES = {
       20: '.... kooo ok.k ook. ....',
       21: '.... .kkk k... kk.. ....',
     },
+    eat: {
+      13: 'kwwwwooooooooocooq..',
+    },
+    yawn: {
+      13: 'kwwwwooooooooocqqq..',
+      14: 'kwwwwooooooooooock..',
+    },
     legRows: 2,
   },
 
   pig: {
-    palette: { k: K, e: E, o: '#f6b3b8', s: '#ee8f99', d: '#b85a6a', c: '#f08a96' },
-    flat: 'dc',
+    palette: { k: K, e: E, o: '#f6b3b8', s: '#ee8f99', d: '#b85a6a', c: '#f08a96', q: M },
+    flat: 'dcq',
     base: [
       '.... .... .... ..kk ...k k... .',
       '.... .... .... .kss kkks sk.. .',
@@ -497,12 +554,19 @@ export const SPRITES = {
       16: '.... .kss kssk kssk ssk. .... .',
       17: '.... ..kk .kk. .kk. kk.. .... .',
     },
+    eat: {
+      10: '.koooooooooooooooooqqkkk.',
+    },
+    yawn: {
+      10: '.kooooooooooooooooqqqkkk.',
+      11: '..koooooooooooooooqck....',
+    },
     legRows: 2,
   },
 
   sheep: {
-    palette: { k: K, e: E, w: '#f7f3ea', g: '#e4ddcf', f: '#6b5750', c: '#f5a3a3' },
-    flat: 'c',
+    palette: { k: K, e: E, w: '#f7f3ea', g: '#e4ddcf', f: '#6b5750', c: '#f5a3a3', q: M },
+    flat: 'cq',
     base: [
       '.... .... kk.. .... .... ....',
       '.... ..kk wwkk kkkk kk.. ....',
@@ -528,12 +592,19 @@ export const SPRITES = {
       15: '.... .kff kffk kffk ffk. ....',
       16: '.... ..kk .kk. .kk. kk.. ....',
     },
+    eat: {
+      9: '.kwwwwwwwwwwwwwwwfffq...',
+    },
+    yawn: {
+      8: '.kwwwwwwwwwwwwwwfffcqq..',
+      9: '.kwwwwwwwwwwwwwwwffqck..',
+    },
     legRows: 3,
   },
 
   frog: {
-    palette: { k: K, e: E, g: '#7cc56a', l: '#dff2b0', d: '#5aa152', w: '#ffffff', c: '#f5a3a3' },
-    flat: 'cw',
+    palette: { k: K, e: E, g: '#7cc56a', l: '#dff2b0', d: '#5aa152', w: '#ffffff', c: '#f5a3a3', q: M },
+    flat: 'cwq',
     base: [
       '.... .... .... ....',
       '.... .kk. ...k k...',
@@ -564,6 +635,13 @@ export const SPRITES = {
       10: 'kddd dddd lggk k...',
       11: '.kdd dddd kkkk k...',
       12: '.kdd dddk ..kd dk..',
+    },
+    eat: {
+      7: 'kggggggggggggqq.',
+    },
+    yawn: {
+      7: 'kggggggggggqqqq.',
+      8: 'kgggddgglgggqcqk',
     },
     legRows: 0,
   },

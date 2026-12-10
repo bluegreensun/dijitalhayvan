@@ -71,10 +71,11 @@ test('happy eyes turn into little arches', () => {
   }
 });
 
-test('cat, dog and duck open their mouths to eat and yawn', () => {
-  for (const name of ['cat', 'dog', 'duck']) {
-    assert.ok(SPRITES[name].eat && SPRITES[name].yawn, `${name} is missing eat/yawn`);
+test('every animal opens its mouth to eat, and all but flyers-only can yawn', () => {
+  for (const name of ANIMAL_ORDER) {
+    assert.ok(SPRITES[name].eat, `${name} has no eat frame`);
     assert.notDeepEqual(frameRows(SPRITES[name], 'eat'), frameRows(SPRITES[name]));
+    if (!ANIMALS[name].alwaysFlies) assert.ok(SPRITES[name].yawn, `${name} has no yawn frame`);
   }
 });
 
