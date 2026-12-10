@@ -5,7 +5,7 @@ import { frameRows, framePixels } from '../src/game/sprite.js';
 import { ANIMALS, ANIMAL_ORDER, modeFor, canChangeMode } from '../src/game/animals.js';
 import { decay, feed, isSad, HUNGER_PER_HOUR, RESTING_FACTOR } from '../src/game/needs.js';
 import { newSave, normalize, catchUp } from '../src/game/save.js';
-import { createWorld, groundTop, dropFood, updateFoods } from '../src/game/world.js';
+import { createWorld, groundTop, dropFood, updateFoods, dropBall, updateBall } from '../src/game/world.js';
 import * as P from '../src/game/pet.js';
 
 // deterministic random numbers
@@ -284,4 +284,103 @@ test('a steered pet does not wander off by itself', () => {
   for (let i = 0; i < 60 * 20; i++) P.update(pet, world, 1 / 60, { rng: seeded(i), manual: true });
   assert.equal(pet.x, 500);
   assert.equal(pet.state, 'idle');
+});
+
+// ---- foods, toys and moods ---------------------------------------------------------
+
+/** Run pet + foods + ball together; returns all pet events. */
+function play(pet, world, seconds, opts = {}) {
+  const events = [];
+  const rng = seeded(11);
+  for (let t = 0; t < seconds; t += 1 / 60) {
+    updateFoods(world, 1 / 60);
+    updateBall(world, 1 / 60);
+    events.push(...P.update(pet, world, 1 / 60, { rng, ...opts }));
+  }
+  return events;
+}
+
+test('favourite food makes a pet happier than plain food; a treat barely fills', () => {
+  const n = { hunger: 40, happiness: 40 };
+  assert.ok(feed(n, 'favorite').happiness > feed(n, 'plain').happiness);
+  assert.ok(feed(n, 'plain').hunger > feed(n, 'treat').hunger);
+  assert.ok(feed(n, 'treat').happiness > feed(n, 'plain').happiness);
+  assert.deepEqual(feed(n), feed(n, 'favorite'));
+});
+
+test('a dropped ball lands, rolls to a stop and goes away after a while', () => {
+  const world = createWorld(1000, 220, 'grass');
+  dropBall(world, 300, 200);
+  for (let t = 0; t < 8; t += 1 / 60) updateBall(world, 1 / 60);
+  assert.ok(world.ball, 'ball still there');
+  assert.ok(Math.abs(world.ball.vx) < 1 && world.ball.y <= groundTop(world) + 4);
+  for (let t = 0; t < 30; t += 1 / 60) updateBall(world, 1 / 60);
+  assert.equal(world.ball, null);
+});
+
+test('a ball floats on the water', () => {
+  const world = createWorld(1000, 220, 'water');
+  dropBall(world, 300);
+  for (let t = 0; t < 5; t += 1 / 60) updateBall(world, 1 / 60);
+  assert.ok(Math.abs(world.ball.y - groundTop(world)) < 10);
+});
+
+test('a pet runs to the ball and kicks it', () => {
+  const world = createWorld(1000, 220, 'grass');
+  const pet = P.createPet('dog', world, 200, seeded(1));
+  dropBall(world, 600);
+  const events = play(pet, world, 10);
+  assert.ok(events.some((e) => e.type === 'play'), 'dog should play');
+});
+
+test('a sad pet ignores the ball', () => {
+  const world = createWorld(1000, 220, 'grass');
+  const pet = P.createPet('dog', world, 200, seeded(1));
+  dropBall(world, 600);
+  const events = play(pet, world, 6, { sad: true });
+  assert.ok(!events.some((e) => e.type === 'play'));
+});
+
+test('too many treats in a row: the pet turns the next one down', () => {
+  const world = createWorld(1000, 220, 'grass');
+  const pet = P.createPet('cat', world, 400, seeded(1));
+  const results = [];
+  for (let i = 0; i < 4; i++) {
+    dropFood(world, 'cookie', 450, 'treat');
+    results.push(...play(pet, world, 6).filter((e) => e.type === 'ate' || e.type === 'refuse').map((e) => e.type));
+  }
+  assert.deepEqual(results, ['ate', 'ate', 'ate', 'refuse']);
+  assert.equal(world.foods.length, 0);
+});
+
+test('treats are welcome again after a rest', () => {
+  const world = createWorld(1000, 220, 'grass');
+  const pet = P.createPet('cat', world, 400, seeded(1));
+  pet.treats = 3;
+  play(pet, world, 200);
+  dropFood(world, 'cookie', 450, 'treat');
+  assert.ok(play(pet, world, 6).some((e) => e.type === 'ate'));
+});
+
+test('a sad pet turns its back when poked; a happy one shows a heart', () => {
+  const world = createWorld(1000, 220, 'grass');
+  const pet = P.createPet('cat', world, 400, seeded(1));
+  pet.facing = 1;
+  P.poke(pet, { sad: true });
+  assert.equal(pet.facing, -1);
+  assert.notEqual(pet.bubble?.kind, 'heart');
+  P.poke(pet);
+  assert.equal(pet.bubble.kind, 'heart');
+});
+
+test('a very happy pet sometimes shows a heart all by itself', () => {
+  const world = createWorld(1000, 220, 'grass');
+  const pet = P.createPet('cat', world, 400, seeded(1));
+  let hearts = 0;
+  const rng = seeded(5);
+  for (let t = 0; t < 300; t += 1 / 30) {
+    P.update(pet, world, 1 / 30, { rng, joyful: true });
+    if (pet.bubble?.kind === 'heart' && pet.bubble.t > 1.15) hearts++;
+  }
+  assert.ok(hearts > 0);
 });

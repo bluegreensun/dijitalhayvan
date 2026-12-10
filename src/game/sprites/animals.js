@@ -705,6 +705,19 @@ export const ITEMS = {
     palette: { b: '#6fb3e6' },
     base: ['.b.', 'bbb', '.b.'],
   },
+  // toys and the foods every animal eats
+  ball: {
+    palette: { k: K, r: '#e8545a', w: '#fff3e0', b: '#4f8ee0', y: '#f9d85c' },
+    base: ['.kkk k.', 'krrw wk', 'krww bk', 'kyww bk', 'kyyb bk', '.kkk k.'],
+  },
+  cookie: {
+    palette: { k: K, o: '#d9a066', d: '#7a4b2a' },
+    base: ['.kkk .', 'kodo k', 'kood k', 'kdoo k', '.kkk .'],
+  },
+  pellets: {
+    palette: { b: '#a0623a', l: '#c98a55' },
+    base: ['b.l. b', '.l.b .', 'b.b. l'],
+  },
   yarn: {
     palette: { k: K, r: '#e0567a', p: '#f48fb1' },
     base: ['.kkk k.', 'krpr pk', 'kprp rk', 'krpr pk', '.kkk kp', '.... .p'],

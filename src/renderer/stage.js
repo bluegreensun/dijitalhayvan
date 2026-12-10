@@ -2,7 +2,7 @@
 import { SPRITES, ITEMS } from '../game/sprites/animals.js';
 import { ANIMALS, modeFor, canChangeMode } from '../game/animals.js';
 import * as P from '../game/pet.js';
-import { createWorld, groundTop, foodRestY, dropFood, updateFoods } from '../game/world.js';
+import { createWorld, groundTop, foodRestY, dropFood, updateFoods, dropBall, kickBall, updateBall, BALL_R } from '../game/world.js';
 import { tutorialAdvance, tutorialStep } from '../game/tutorial.js';
 import { decay, feed, cheer, isSad, RESTING_FACTOR } from '../game/needs.js';
 import { drawSprite } from './pixels.js';
@@ -57,10 +57,18 @@ function burst(x, y, color, n, speed = 120) {
 const floatItem = (item, x, y, scale = 3, life = 1.2) => spawn({ item, x, y, vy: -30, life, scale });
 
 // ---- actions --------------------------------------------------------------------
-function feedPet() {
+// favourite = the animal's own food; plain food and treats are the same for everyone
+const FOOD_ITEM = { plain: 'pellets', treat: 'cookie' };
+function feedPet(type = 'favorite') {
   if (world.foods.length >= MAX_FOOD) return;
   const x = pet.x + pet.facing * rand(50, 120);
-  dropFood(world, ANIMALS[pet.kind].food, Math.max(20, Math.min(world.width - 20, x)));
+  dropFood(world, FOOD_ITEM[type] || ANIMALS[pet.kind].food, Math.max(20, Math.min(world.width - 20, x)), FOOD_ITEM[type] ? type : 'favorite');
+}
+
+function throwBall() {
+  const dir = pet.x < world.width / 2 ? 1 : -1;
+  dropBall(world, pet.x + dir * rand(120, 220), BALL_R * 2);
+  kickBall(world, dir * rand(40, 120), 0);
 }
 
 function setMode(mode) {
@@ -74,6 +82,7 @@ function select(kind) {
   floatItem('puff', pet.x, pet.y - pet.h / 2 + 12, 6, 0.6);
   save.active = kind;
   world.foods = [];
+  world.ball = null;
   save.mode = world.mode = modeFor(kind, save.mode);
   pet = P.createPet(kind, world, pet.x);
   barsFor = 3;
@@ -114,7 +123,8 @@ api.on('strings', (s) => (strings = s));
 api.on('select', select);
 api.on('cmd', ({ type, value }) => {
   barsFor = 2;
-  if (type === 'feed') feedPet();
+  if (type === 'feed') feedPet(value || 'favorite');
+  if (type === 'ball') throwBall();
   if (type === 'run') P.commandRun(pet, world);
   if (type === 'fly') P.commandFly(pet, world);
   if (type === 'swim') {
@@ -138,6 +148,11 @@ const overSkip = (x, y) => inRect(skipRect, x, y);
 let menuRect = null; // the always-visible "🐾 Menu" button on the left of the ground
 const overMenuButton = (x, y) => inRect(menuRect, x, y);
 
+function overBall(x, y) {
+  const b = world.ball;
+  return b && Math.abs(x - b.x) < BALL_R + 6 && y > b.y - BALL_R * 2 - 6 && y < b.y + 6;
+}
+
 function overPet(x, y) {
   const pad = 6;
   return x > pet.x - pet.w / 2 - pad && x < pet.x + pet.w / 2 + pad && y > pet.y - pet.h - pad && y < pet.y + pad;
@@ -155,6 +170,8 @@ function sendHit() {
   ];
   if (skipRect) rects.push(skipRect);
   if (menuRect) rects.push(menuRect);
+  const b = world.ball;
+  if (b) rects.push({ x: b.x - BALL_R - 6, y: b.y - BALL_R * 2 - 6, w: BALL_R * 2 + 12, h: BALL_R * 2 + 12 });
   const hit = { rects: rects.map((r) => ({ x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) })), hold: !!mouse.down || mouse.dragging };
   const key = JSON.stringify(hit);
   if (key !== lastHit) (lastHit = key), api.send('stage:hit', hit);
@@ -163,7 +180,7 @@ function sendHit() {
 function updateMouseCapture() {
   const { x, y } = mouse;
   sendHit();
-  document.body.classList.toggle('hover', (overPet(x, y) || overMenuButton(x, y)) && !mouse.dragging);
+  document.body.classList.toggle('hover', (overPet(x, y) || overBall(x, y) || overMenuButton(x, y)) && !mouse.dragging);
   document.body.classList.toggle('pick', !overPet(x, y) && overGround(x, y) && !mouse.dragging);
   document.body.classList.toggle('grab', mouse.dragging);
 }
@@ -173,10 +190,15 @@ addEventListener('pointermove', (e) => {
   mouse.y = e.clientY;
   if (mouse.down && !mouse.dragging && Math.hypot(e.clientX - mouse.down.x, e.clientY - mouse.down.y) > 4) {
     mouse.dragging = true;
-    P.grab(pet);
+    if (mouse.ball && world.ball) world.ball.held = true;
+    else P.grab(pet);
   }
   if (mouse.dragging) {
-    P.dragTo(pet, world, e.clientX + mouse.offset.x, e.clientY + mouse.offset.y);
+    if (mouse.ball && world.ball) {
+      world.ball.x = Math.max(BALL_R, Math.min(world.width - BALL_R, e.clientX));
+      world.ball.y = Math.max(BALL_R * 2, Math.min(world.height, e.clientY + BALL_R));
+      world.ball.age = 0; // playing with it keeps it around
+    } else P.dragTo(pet, world, e.clientX + mouse.offset.x, e.clientY + mouse.offset.y);
     mouse.samples.push({ x: e.clientX, y: e.clientY, t: performance.now() });
     mouse.samples = mouse.samples.filter((s) => performance.now() - s.t < 100);
   }
@@ -187,7 +209,8 @@ addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   if (overSkip(e.clientX, e.clientY)) return tutorial('skip');
   if (overMenuButton(e.clientX, e.clientY)) return api.send('stage:open-menu');
-  if (!overPet(e.clientX, e.clientY)) {
+  mouse.ball = !overPet(e.clientX, e.clientY) && overBall(e.clientX, e.clientY);
+  if (!overPet(e.clientX, e.clientY) && !mouse.ball) {
     if (overGround(e.clientX, e.clientY)) {
       P.commandGoTo(pet, world, e.clientX);
       burst(e.clientX, groundTop(world), world.mode === 'water' ? '#9fd3f5' : '#3f8f3a', 5, 50);
@@ -202,20 +225,33 @@ addEventListener('pointerdown', (e) => {
 });
 
 addEventListener('pointerup', () => {
-  if (mouse.dragging) {
-    const s = mouse.samples;
+  const s = mouse.samples;
+  const fling = () => {
     const a = s[0];
     const b = s[s.length - 1];
     const dt = Math.max(16, b.t - a.t) / 1000;
-    P.release(pet, (b.x - a.x) / dt, (b.y - a.y) / dt);
+    return { vx: (b.x - a.x) / dt, vy: (b.y - a.y) / dt };
+  };
+  const clampV = (v) => Math.max(-1200, Math.min(1200, v));
+  if (mouse.ball) {
+    if (world.ball) {
+      world.ball.held = false;
+      const v = mouse.dragging ? fling() : { vx: rand(-150, 150), vy: -350 }; // a click bumps it up
+      kickBall(world, clampV(v.vx), clampV(v.vy));
+    }
+  } else if (mouse.dragging) {
+    const v = fling();
+    P.release(pet, v.vx, v.vy);
     setNeeds(cheer(needs(), 2));
     tutorial('drag');
   } else if (mouse.down) {
-    P.poke(pet);
+    const sad = isSad(needs());
+    P.poke(pet, { sad });
     setNeeds(cheer(needs(), 3));
     barsFor = 3;
     tutorial('click');
   }
+  mouse.ball = false;
   mouse.down = null;
   mouse.dragging = false;
   updateMouseCapture();
@@ -244,6 +280,7 @@ function tick(now) {
   // needs: the active pet at full rate, the ones in the stable slowly
   for (const k of Object.keys(save.pets)) save.pets[k] = decay(save.pets[k], dt, k === save.active ? 1 : RESTING_FACTOR);
   const sad = isSad(needs());
+  const joyful = needs().happiness > 80 && needs().hunger > 50;
 
   hintFor = Math.max(0, hintFor - dt);
   if (tutorialStep(save.tutorial) === 'menu' && (menuStepFor -= dt) <= 0) tutorial('menu');
@@ -254,14 +291,20 @@ function tick(now) {
   }
 
   updateFoods(world, dt);
-  for (const ev of P.update(pet, world, dt, { sad, manual: controlling })) {
+  updateBall(world, dt);
+  for (const ev of P.update(pet, world, dt, { sad, manual: controlling, joyful })) {
     if (ev.type === 'ate') {
       tutorial('feed');
-      setNeeds(feed(needs()));
+      setNeeds(feed(needs(), ev.food.type));
       burst(pet.x + pet.facing * pet.w * 0.4, pet.y - 6, '#d9a066', 8, 60);
-      floatItem('heart', pet.x, pet.y - pet.h - 8);
+      if (ev.food.type !== 'plain') floatItem('heart', pet.x, pet.y - pet.h - 8);
       barsFor = 3;
       saveNow();
+    }
+    if (ev.type === 'refuse') floatItem('puff', ev.food.x, ev.food.y - 6, 4, 0.6);
+    if (ev.type === 'play') {
+      setNeeds(cheer(needs(), 3));
+      burst(world.ball?.x ?? pet.x, groundTop(world), world.mode === 'water' ? '#9fd3f5' : '#c9b28f', 4, 60);
     }
     if (ev.type === 'splash') burst(ev.x, groundTop(world), '#9fd3f5', 16, 160);
     if (ev.type === 'land') burst(ev.x, pet.y, '#c9b28f', 6, 70);
@@ -363,6 +406,8 @@ function petFrame() {
     frame = 'sleep'; // lying down, eyes shut
     legless = false; // the sleep pose already tucks the legs in
     bob = (Math.floor(clock / 0.8) % 2) * PET_SCALE;
+  } else if (pet.state === 'refuse') {
+    frame = 'blink'; // "hmph", eyes shut, head shaking
   } else if (pet.state === 'yawn') {
     frame = 'yawn';
     bob = -Math.round(Math.sin((pet.timer / 1.6) * Math.PI) * 2) * PET_SCALE; // stretch up a little
@@ -458,9 +503,13 @@ function draw() {
   drawGround();
 
   for (const f of world.foods) drawSprite(ctx, ITEMS[f.kind], { x: f.x, y: f.y, scale: 3 });
+  if (world.ball) drawSprite(ctx, ITEMS.ball, { x: world.ball.x, y: world.ball.y, scale: 3 });
 
   const f = petFrame();
-  drawSprite(ctx, f.sprite, { x: pet.x, y: pet.y + f.bob, scale: PET_SCALE, frame: f.frame, flip: f.flip, legless: f.legless });
+  // shaking: a sad pet wriggles when held, and every pet shakes its head to say no
+  const wriggle = (pet.state === 'dragged' && isSad(needs())) || pet.state === 'refuse';
+  const shake = wriggle ? Math.round(Math.sin(clock * 40) * 1.5) * PET_SCALE : 0;
+  drawSprite(ctx, f.sprite, { x: pet.x + shake, y: pet.y + f.bob, scale: PET_SCALE, frame: f.frame, flip: f.flip, legless: f.legless });
 
   drawWaterFront();
 
@@ -492,6 +541,6 @@ function draw() {
 }
 
 // Handy from the dev tools console (and used by the DH_SNAPSHOT dev helper).
-window.__dh = { select, feedPet, setMode, get pet() { return pet; }, get save() { return save; }, P, world };
+window.__dh = { select, feedPet, throwBall, setMode, get pet() { return pet; }, get save() { return save; }, P, world };
 
 requestAnimationFrame(tick);

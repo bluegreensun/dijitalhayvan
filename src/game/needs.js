@@ -19,10 +19,18 @@ export function decay(needs, seconds, factor = 1) {
   return { hunger, happiness: clamp(needs.happiness - happyRate * hours) };
 }
 
-export const feed = (needs, amount = 35) => ({
-  hunger: clamp(needs.hunger + amount),
-  happiness: clamp(needs.happiness + 8),
-});
+/** What each kind of food does: favourite food fills and delights, plain
+ * food just fills, a treat barely fills but makes the pet very happy. */
+export const FOODS = {
+  favorite: { hunger: 35, happiness: 12 },
+  plain: { hunger: 30, happiness: 3 },
+  treat: { hunger: 3, happiness: 15 },
+};
+
+export const feed = (needs, type = 'favorite') => {
+  const f = FOODS[type] || FOODS.favorite;
+  return { hunger: clamp(needs.hunger + f.hunger), happiness: clamp(needs.happiness + f.happiness) };
+};
 
 export const cheer = (needs, amount = 5) => ({ ...needs, happiness: clamp(needs.happiness + amount) });
 

@@ -2,17 +2,20 @@
 //
 // Coordinates: x = centre of the pet, y = bottom of the pet (its feet), in
 // window pixels. `loco` is how it moves right now: 'walk' | 'fly' | 'swim'.
-// States: idle, move, eat, sleep, yawn, dragged, falling.
+// States: idle, move, eat, sleep, yawn, refuse, dragged, falling.
 // `happy` counts down seconds of joy (after a pat or a meal); the renderer
 // shows it as arched eyes and little hops.
 import { ANIMALS } from './animals.js';
 import { SPRITES } from './sprites/animals.js';
 import { spriteSize } from './sprite.js';
-import { GRAVITY, groundTop, restY, removeFood } from './world.js';
+import { GRAVITY, BALL_R, groundTop, restY, removeFood, kickBall } from './world.js';
 
 const EAT_TIME = 1.6;
 const YAWN_TIME = 1.6;
 const HAPPY_TIME = 1.2;
+const REFUSE_TIME = 1.0;
+const TREAT_LIMIT = 2.5; // treats "in a row" before the pet says no more
+const TREAT_FORGET = 60; // seconds to forget one treat
 const canYawn = (pet) => Boolean(SPRITES[pet.kind].yawn) && pet.loco !== 'fly';
 const REACH = 10; // px: close enough to a target
 
@@ -46,6 +49,7 @@ export function createPet(kind, world, x = world.width / 2, rng = Math.random) {
     airTime: 0,
     bubble: null, // { kind: 'question' | 'heart', t }
     happy: 0,
+    treats: 0, // recent treats, fades over time
   };
 }
 
@@ -76,8 +80,15 @@ function setLoco(pet, _world, loco) {
 }
 
 /** Choose what to do next when idle. */
-function decide(pet, world, rng, sad) {
+function decide(pet, world, rng, sad, joyful) {
   const a = ANIMALS[pet.kind];
+  if (world.ball && !world.ball.held && !sad) return chaseBall(pet, world, rng);
+  if (joyful && rng() < 0.15) {
+    // so happy it shows a heart all by itself
+    pet.bubble = { kind: 'heart', t: HAPPY_TIME };
+    pet.happy = HAPPY_TIME;
+    return goIdle(pet, rng, sad);
+  }
   const home = homeLoco(pet.kind, world.mode);
   const r = rng();
 
@@ -103,6 +114,17 @@ function decide(pet, world, rng, sad) {
     return moveTo(pet, world, x, restY(world, pet.kind, pet.h, pet.loco, rng));
   }
   goIdle(pet, rng, sad);
+}
+
+function chaseBall(pet, world, rng) {
+  const b = world.ball;
+  moveTo(pet, world, b.x, eatY(pet, world, b, rng), { fast: true });
+  pet.target.ball = true;
+}
+
+/** Close enough to the ball to give it a push? */
+function touchesBall(pet, b) {
+  return Math.abs(b.x - pet.x) < pet.w / 2 + BALL_R && b.y > pet.y - pet.h - BALL_R && b.y - BALL_R * 2 < pet.y + 4;
 }
 
 function yawn(pet) {
@@ -141,8 +163,9 @@ function eatY(pet, world, food, rng) {
  * { type: 'ate', food } | { type: 'splash', x } | { type: 'land', x }
  * manual = true stops the pet from deciding to wander (keyboard control).
  */
-export function update(pet, world, dt, { rng = Math.random, sad = false, manual = false } = {}) {
+export function update(pet, world, dt, { rng = Math.random, sad = false, manual = false, joyful = false } = {}) {
   const events = [];
+  pet.treats = Math.max(0, pet.treats - dt / TREAT_FORGET);
   if (pet.bubble && (pet.bubble.t -= dt) <= 0) pet.bubble = null;
   pet.happy = Math.max(0, pet.happy - dt);
 
@@ -159,6 +182,7 @@ export function update(pet, world, dt, { rng = Math.random, sad = false, manual 
       else if ((pet.timer -= dt) <= 0) canYawn(pet) ? yawn(pet) : goIdle(pet, rng, sad); // wake up with a yawn
       return events;
 
+    case 'refuse':
     case 'yawn':
       if ((pet.timer -= dt) <= 0 || world.foods.length) goIdle(pet, rng, sad);
       return events;
@@ -169,7 +193,8 @@ export function update(pet, world, dt, { rng = Math.random, sad = false, manual 
         if (food) {
           removeFood(world, food.id);
           events.push({ type: 'ate', food });
-          pet.happy = HAPPY_TIME;
+          pet.happy = food.type === 'plain' ? 0 : HAPPY_TIME;
+          if (food.type === 'treat') pet.treats += 1;
         }
         goIdle(pet, rng, sad);
       }
@@ -178,18 +203,32 @@ export function update(pet, world, dt, { rng = Math.random, sad = false, manual 
 
   // idle / move: food always wins
   const food = nearestFood(pet, world);
-  if (food && !pet.target?.foodId) {
+  if (food && !pet.target?.foodId && !(pet.state === 'refuse')) {
     moveTo(pet, world, food.x, eatY(pet, world, food, rng), { fast: true, foodId: food.id });
   }
 
   if (pet.state === 'idle') {
     // manual: the player is steering (keyboard), so no wandering off
-    if ((pet.timer -= dt) <= 0) manual ? goIdle(pet, rng, sad) : decide(pet, world, rng, sad);
+    if ((pet.timer -= dt) <= 0) manual ? goIdle(pet, rng, sad) : decide(pet, world, rng, sad, joyful);
     return events;
   }
 
   // move
   const t = pet.target;
+  if (t.ball) {
+    const b = world.ball;
+    if (!b || b.held) return goIdle(pet, rng, sad), events;
+    if (touchesBall(pet, b)) {
+      pet.facing = b.x >= pet.x ? 1 : -1;
+      kickBall(world, pet.facing * (180 + rng() * 160), -(120 + rng() * 220));
+      events.push({ type: 'play' });
+      pet.happy = Math.max(pet.happy, 0.6);
+      goIdle(pet, rng, sad);
+      pet.timer = 0.4 + rng() * 0.8; // and again!
+      return events;
+    }
+    t.x = clampX(pet, world, b.x); // the ball keeps rolling
+  }
   const dx = t.x - pet.x;
   const dy = t.y - pet.y;
   const dist = Math.hypot(dx, dy);
@@ -202,6 +241,16 @@ export function update(pet, world, dt, { rng = Math.random, sad = false, manual 
       const f = world.foods.find((x) => x.id === t.foodId);
       if (!f) return goIdle(pet, rng, sad), events;
       if (!f.landed) return events; // wait for it to land
+      if (f.type === 'treat' && pet.treats > TREAT_LIMIT) {
+        // "no more, thanks": turns away and the treat is gone
+        removeFood(world, f.id);
+        events.push({ type: 'refuse', food: f });
+        pet.state = 'refuse';
+        pet.timer = REFUSE_TIME;
+        pet.facing = -pet.facing;
+        pet.target = null;
+        return events;
+      }
       pet.state = 'eat';
       pet.timer = EAT_TIME;
       return events;
@@ -285,11 +334,17 @@ export function release(pet, vx = 0, vy = 0) {
   pet.airTime = 0;
 }
 
-/** Click on the pet: wake it up and show a heart. */
-export function poke(pet) {
+/** Click on the pet: wake it up and show a heart. A sad pet turns its back. */
+export function poke(pet, { sad = false } = {}) {
+  if (pet.state === 'sleep' || pet.state === 'yawn') pet.state = 'idle';
+  if (sad) {
+    pet.facing = -pet.facing;
+    pet.bubble = null;
+    pet.happy = 0;
+    return;
+  }
   pet.bubble = { kind: 'heart', t: 1.2 };
   pet.happy = HAPPY_TIME;
-  if (pet.state === 'sleep' || pet.state === 'yawn') pet.state = 'idle';
 }
 
 const confused = (pet) => {

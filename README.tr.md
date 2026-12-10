@@ -28,13 +28,16 @@ Sevimli (cozy, chibi) piksel tarzında on dört hayvan var, ekranda aynı anda b
 ## Nasıl oynanır
 
 - Hayvana **tıkla**: kalp çıkar, biraz mutlu olur. Uyuyorsa uyanır.
-- Hayvana **çift tıkla**: yanına yem düşer.
+- Hayvana **çift tıkla**: yanına favori yemeği düşer.
+- **Yemek** (menü): *favori yemeği* doyurur ve çok sevindirir, *mama* sadece doyurur, *ikram* pek doyurmaz ama çok mutlu eder. Arka arkaya çok ikram verirsen başını sallayıp geri çevirir.
+- **Top** (menü): hayvanın topu kovalayıp iter (suda yüzer). Topu farenle tutup sen de fırlatabilirsin.
+- **Ruh hâli**: çok mutlu bir hayvan kendiliğinden kalp çıkarır; mutsuz olan topu umursamaz, tıklayınca sırtını döner, tutunca kıpırdanır. Uyurken yere yatar, esneyerek uyanır.
 - Hayvanı **sürükle** ve bırak: fırlatırsın. Kuşlar ve arı havada toparlanır.
 - **Zemine tıkla**: hayvan oraya gider.
 - Farenle hayvanın **üstüne gel**: **tokluk** (turuncu) ve **mutluluk** (pembe) barları görünür.
 - **İmleci kovala** (menü): imlecin altında bir yün yumağı çıkar, fare ekranın neresinde olursa olsun hayvan onu kovalar. Kapatana kadar açık kalır.
 - **Klavyeyle kontrol**: `⌘⌥P` (Windows/Linux'ta `Ctrl+Alt+P`). `←` `→` yürü, `↑` / `Boşluk` zıpla ya da yüksel, `↓` in ya da dal, `Esc` çık. Ok tuşları sadece bu mod açıkken yakalanır.
-- **Menü**: 🐾 tray ikonuna tıkla ya da **hayvana sağ tıkla**. Hayvan seç, Besle, İmleci kovala, Koş, Uç, Yüz, Klavyeyle kontrol, Zemin (çim/su), Dil, Bilgisayar açılınca başlat, Tutorial'ı göster. Tray ikonuna sağ tıklayınca hızlı menü açılır.
+- **Menü**: 🐾 tray ikonuna tıkla ya da **hayvana sağ tıkla**. Hayvan seç, Favori yemeği, Mama, İkram, Top at, İmleci kovala, Koş, Uç, Yüz, Klavyeyle kontrol, Zemin (çim/su), Dil, Bilgisayar açılınca başlat, Tutorial'ı göster. Tray ikonuna sağ tıklayınca hızlı menü açılır.
 
 İlk açılışta kısa bir tutorial çıkar (geçmek için ×). Hayvan ve ince zemin şeridi dışındaki her yer tıklamaları alttaki pencerelere geçirir.
 

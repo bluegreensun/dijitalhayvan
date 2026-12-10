@@ -1,4 +1,4 @@
-// The strip at the bottom of the screen: its size, ground mode and food.
+// The strip at the bottom of the screen: its size, ground mode, food and the ball.
 import { ANIMALS } from './animals.js';
 
 export const GRASS_H = 16;
@@ -8,7 +8,7 @@ export const GRAVITY = 1400;
 let nextFoodId = 1;
 
 export function createWorld(width, height, mode = 'grass', scale = 4) {
-  return { width, height, mode, scale, foods: [] };
+  return { width, height, mode, scale, foods: [], ball: null };
 }
 
 /** y of the top of the grass or the water surface. */
@@ -33,8 +33,9 @@ export function restY(world, kind, h, loco, rng = Math.random) {
 /** Where a food item comes to rest: on the grass or floating on the water. */
 export const foodRestY = (world) => groundTop(world) + (world.mode === 'water' ? 6 : 2);
 
-export function dropFood(world, kind, x) {
-  const food = { id: nextFoodId++, kind, x, y: 0, vy: 0, landed: false };
+/** type: 'favorite' | 'plain' | 'treat' (see FOODS in needs.js). */
+export function dropFood(world, kind, x, type = 'favorite') {
+  const food = { id: nextFoodId++, kind, type, x, y: 0, vy: 0, landed: false };
   world.foods.push(food);
   return food;
 }
@@ -57,4 +58,59 @@ export function updateFoods(world, dt) {
 
 export function removeFood(world, id) {
   world.foods = world.foods.filter((f) => f.id !== id);
+}
+
+// ---- the ball -------------------------------------------------------------------
+// One ball at a time. It bounces on the grass and rolls to a stop, or floats
+// on the water, and goes away by itself after BALL_LIFE seconds.
+
+export const BALL_LIFE = 25;
+export const BALL_R = 9; // px, half its drawn size
+
+/** Where the ball's bottom rests: on the grass or half sunk in the water. */
+const ballRestY = (world) => groundTop(world) + (world.mode === 'water' ? BALL_R : 2);
+
+export function dropBall(world, x, y = 0) {
+  world.ball = { x: Math.max(BALL_R, Math.min(world.width - BALL_R, x)), y, vx: 0, vy: 0, age: 0 };
+  return world.ball;
+}
+
+/** Push the ball (a pet kicked it, or the player threw it). */
+export function kickBall(world, vx, vy) {
+  if (!world.ball) return;
+  world.ball.vx = vx;
+  world.ball.vy = vy;
+}
+
+export function updateBall(world, dt) {
+  const b = world.ball;
+  if (!b) return;
+  if ((b.age += dt) >= BALL_LIFE) {
+    world.ball = null;
+    return;
+  }
+  if (b.held) return;
+  const rest = ballRestY(world);
+  b.vy += GRAVITY * dt;
+  b.x += b.vx * dt;
+  b.y += b.vy * dt;
+  if (b.x < BALL_R || b.x > world.width - BALL_R) {
+    b.x = Math.max(BALL_R, Math.min(world.width - BALL_R, b.x));
+    b.vx = -b.vx * 0.6;
+  }
+  if (b.y < BALL_R * 2) {
+    b.y = BALL_R * 2;
+    b.vy = Math.abs(b.vy) * 0.5;
+  }
+  if (b.y >= rest) {
+    b.y = rest;
+    if (world.mode === 'water') {
+      b.vy = 0;
+      b.vx *= 1 - Math.min(1, dt * 1.2); // water slows it down
+    } else {
+      b.vy = b.vy > 150 ? -b.vy * 0.45 : 0; // bounce, then roll
+      b.vx *= 1 - Math.min(1, dt * 1.5);
+    }
+    if (Math.abs(b.vx) < 3) b.vx = 0;
+  }
 }
