@@ -77,7 +77,7 @@ function openMenu() {
   if (menu) return menu.show(), menu.focus();
   menu = new BrowserWindow({
     width: 720,
-    height: 690,
+    height: 730,
     useContentSize: true,
     resizable: false,
     maximizable: false,

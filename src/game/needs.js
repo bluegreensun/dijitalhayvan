@@ -8,7 +8,7 @@ export const SAD_BELOW = 25;
 
 const clamp = (v) => Math.max(0, Math.min(100, v));
 
-export const freshNeeds = () => ({ hunger: 80, happiness: 80 });
+export const freshNeeds = () => ({ hunger: 80, happiness: 80, bond: 0 });
 
 /** Needs after `seconds` have passed. `factor` slows decay for resting pets. */
 export function decay(needs, seconds, factor = 1) {
@@ -16,7 +16,7 @@ export function decay(needs, seconds, factor = 1) {
   const hunger = clamp(needs.hunger - HUNGER_PER_HOUR * hours);
   // A hungry pet loses happiness twice as fast.
   const happyRate = needs.hunger < SAD_BELOW ? HAPPY_PER_HOUR * 2 : HAPPY_PER_HOUR;
-  return { hunger, happiness: clamp(needs.happiness - happyRate * hours) };
+  return { ...needs, hunger, happiness: clamp(needs.happiness - happyRate * hours) };
 }
 
 /** What each kind of food does: favourite food fills and delights, plain
@@ -29,7 +29,7 @@ export const FOODS = {
 
 export const feed = (needs, type = 'favorite') => {
   const f = FOODS[type] || FOODS.favorite;
-  return { hunger: clamp(needs.hunger + f.hunger), happiness: clamp(needs.happiness + f.happiness) };
+  return { ...needs, hunger: clamp(needs.hunger + f.hunger), happiness: clamp(needs.happiness + f.happiness) };
 };
 
 export const cheer = (needs, amount = 5) => ({ ...needs, happiness: clamp(needs.happiness + amount) });

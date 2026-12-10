@@ -160,7 +160,7 @@ addEventListener('keydown', onKey);
 // ---- the menu window ----------------------------------------------------------------
 function fitMenu() {
   const win = $('menuWin');
-  const scale = Math.min(1, (innerWidth - 24) / 720, (innerHeight - 40) / (690 + 30));
+  const scale = Math.min(1, (innerWidth - 24) / 720, (innerHeight - 40) / (730 + 30));
   win.style.transform = `translate(-50%, -50%) scale(${scale})`;
 }
 function openMenu() {

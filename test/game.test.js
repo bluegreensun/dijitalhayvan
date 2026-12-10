@@ -7,6 +7,7 @@ import { decay, feed, isSad, HUNGER_PER_HOUR, RESTING_FACTOR } from '../src/game
 import { newSave, normalize, catchUp } from '../src/game/save.js';
 import { createWorld, groundTop, dropFood, updateFoods, dropBall, updateBall } from '../src/game/world.js';
 import * as P from '../src/game/pet.js';
+import { bondLevel, bondProgress, addBondTime, addCare, BOND_LEVELS, CARE_PER_DAY } from '../src/game/bond.js';
 
 // deterministic random numbers
 const seeded = (seed = 1) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -160,7 +161,7 @@ test('damaged saves are repaired', () => {
   const s = normalize({ active: 'unicorn', pets: { cat: { hunger: 'x' }, dog: { hunger: 3, happiness: 4 } }, mode: 'water' });
   assert.equal(s.active, 'cat');
   assert.equal(s.mode, 'grass'); // cat forces grass
-  assert.deepEqual(s.pets.dog, { hunger: 3, happiness: 4 });
+  assert.deepEqual(s.pets.dog, { hunger: 3, happiness: 4, bond: 0 });
   assert.equal(s.pets.cat.hunger, 80);
   assert.equal(normalize(null).active, 'cat');
 });
@@ -383,4 +384,53 @@ test('a very happy pet sometimes shows a heart all by itself', () => {
     if (pet.bubble?.kind === 'heart' && pet.bubble.t > 1.15) hearts++;
   }
   assert.ok(hearts > 0);
+});
+
+// ---- bond ------------------------------------------------------------------------------
+
+test('bond levels go from 1 to 5 and never back down', () => {
+  assert.equal(bondLevel(0), 1);
+  assert.equal(bondLevel(BOND_LEVELS[1]), 2);
+  assert.equal(bondLevel(1e9), 5);
+  assert.equal(bondProgress(1e9), 1);
+  const n = { hunger: 0, happiness: 0, bond: 300 };
+  assert.equal(decay(n, 3600 * 48).bond, 300, 'neglect does not lower the bond');
+});
+
+test('time together grows the bond, but only while the pet is not sad', () => {
+  const n = { hunger: 80, happiness: 80, bond: 0 };
+  assert.ok(addBondTime(n, 3600).bond > 0);
+  assert.equal(addBondTime(n, 3600, true).bond, 0);
+});
+
+test('care grows the bond up to a daily limit', () => {
+  let n = { hunger: 80, happiness: 80, bond: 0 };
+  for (let i = 0; i < 500; i++) n = addCare(n, 'poke', '2026-12-10');
+  assert.equal(n.bond, CARE_PER_DAY);
+  n = addCare(n, 'favorite', '2026-12-11');
+  assert.ok(n.bond > CARE_PER_DAY, 'a new day, new care');
+});
+
+test('time and care are balanced: a few days of normal play reach level 5', () => {
+  let n = { hunger: 80, happiness: 80, bond: 0 };
+  const days = [];
+  for (let d = 1; d <= 10 && bondLevel(n.bond) < 5; d++) {
+    n = addBondTime(n, 4 * 3600); // four hours on screen
+    for (let i = 0; i < 3; i++) n = addCare(n, 'favorite', `day${d}`);
+    for (let i = 0; i < 20; i++) n = addCare(n, 'poke', `day${d}`);
+    for (let i = 0; i < 20; i++) n = addCare(n, 'play', `day${d}`);
+    days.push(d);
+  }
+  assert.ok(days.length >= 3 && days.length <= 7, `took ${days.length} days`);
+});
+
+test('saves keep the bond; old saves start at zero', () => {
+  const s = newSave();
+  s.pets.cat = { hunger: 50, happiness: 50, bond: 321, careDay: '2026-12-10', care: 12 };
+  const back = normalize(JSON.parse(JSON.stringify(s)));
+  assert.equal(back.pets.cat.bond, 321);
+  assert.equal(back.pets.cat.care, 12);
+  const old = normalize({ pets: { dog: { hunger: 10, happiness: 10 } } });
+  assert.equal(old.pets.dog.bond, 0);
+  assert.equal(feed(back.pets.cat).bond, 321, 'feeding keeps the bond');
 });

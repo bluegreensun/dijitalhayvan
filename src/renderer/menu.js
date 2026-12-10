@@ -2,6 +2,7 @@
 import { SPRITES } from '../game/sprites/animals.js';
 import { ANIMALS, ANIMAL_ORDER, canChangeMode } from '../game/animals.js';
 import { spriteSize } from '../game/sprite.js';
+import { bondLevel, bondProgress, BOND_LEVELS } from '../game/bond.js';
 import { drawSprite } from './pixels.js';
 
 const api = window.pets;
@@ -21,6 +22,11 @@ function paint(canvas, kind) {
   drawSprite(ctx, SPRITES[kind], { x: canvas.width / 2, y: canvas.height - Math.round((canvas.height - h * scale) / 2), scale });
 }
 
+const hearts = (points) => {
+  const level = bondLevel(points);
+  return '♥'.repeat(level) + '♡'.repeat(BOND_LEVELS.length - level);
+};
+
 function setBar(el, value) {
   el.querySelector('i').style.width = `${Math.round(value)}%`;
   if (!el.classList.contains('happy')) el.classList.toggle('low', value < 25);
@@ -30,6 +36,8 @@ function setBar(el, value) {
 document.title = t.menuTitle;
 $('lHunger').textContent = t.hunger;
 $('lHappy').textContent = t.happiness;
+$('lBond').textContent = t.bond;
+$('heroBond').title = t.bondHint;
 $('tActions').textContent = t.actionsTitle;
 $('tPick').textContent = t.pickTitle;
 $('pickHint').textContent = t.pickHint;
@@ -85,7 +93,7 @@ for (const kind of ANIMAL_ORDER) {
   const card = document.createElement('div');
   card.className = 'card';
   card.innerHTML = `<canvas width="72" height="60"></canvas><span class="n">${t.names[kind]}</span>
-    <div class="bar"><i></i></div><div class="bar happy"><i></i></div>`;
+    <span class="hearts"></span><div class="bar"><i></i></div><div class="bar happy"><i></i></div>`;
   paint(card.querySelector('canvas'), kind);
   card.addEventListener('click', () => api.send('menu:select', kind));
   $('grid').appendChild(card);
@@ -106,12 +114,15 @@ function render(s) {
   }
   setBar($('hHunger'), save.pets[kind].hunger);
   setBar($('hHappy'), save.pets[kind].happiness);
+  $('hBond').textContent = hearts(save.pets[kind].bond);
+  $('hBondNext').querySelector('i').style.width = `${Math.round(bondProgress(save.pets[kind].bond) * 100)}%`;
   for (const k of ANIMAL_ORDER) {
     const card = cards[k];
     card.classList.toggle('active', k === kind);
     const [hunger, happy] = card.querySelectorAll('.bar');
     setBar(hunger, save.pets[k].hunger);
     setBar(happy, save.pets[k].happiness);
+    card.querySelector('.hearts').textContent = hearts(save.pets[k].bond);
   }
   $('bFly').disabled = !a.canFly;
   $('bSwim').disabled = !a.canSwim;

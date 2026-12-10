@@ -32,6 +32,7 @@ Sevimli (cozy, chibi) piksel tarzında on dört hayvan var, ekranda aynı anda b
 - **Yemek** (menü): *favori yemeği* doyurur ve çok sevindirir, *mama* sadece doyurur, *ikram* pek doyurmaz ama çok mutlu eder. Arka arkaya çok ikram verirsen başını sallayıp geri çevirir.
 - **Top** (menü): hayvanın topu kovalayıp iter (suda yüzer). Topu farenle tutup sen de fırlatabilirsin.
 - **Ruh hâli**: çok mutlu bir hayvan kendiliğinden kalp çıkarır; mutsuz olan topu umursamaz, tıklayınca sırtını döner, tutunca kıpırdanır. Uyurken yere yatar, esneyerek uyanır.
+- **Bağ** (menüde ♥): her hayvanın bağı ekranda birlikte geçen zamanla (mutsuz değilken) ve ilgiyle (yemek, okşama, oyun; günlük bir sınıra kadar) güçlenir. Beş seviye var, normal oyunla yaklaşık bir haftada dolar. Hiç azalmaz.
 - Hayvanı **sürükle** ve bırak: fırlatırsın. Kuşlar ve arı havada toparlanır.
 - **Zemine tıkla**: hayvan oraya gider.
 - Farenle hayvanın **üstüne gel**: **tokluk** (turuncu) ve **mutluluk** (pembe) barları görünür.

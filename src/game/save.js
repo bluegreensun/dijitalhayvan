@@ -25,7 +25,9 @@ export function normalize(save, now = Date.now()) {
   const pets = { ...base.pets };
   for (const k of ANIMAL_ORDER) {
     const p = save.pets?.[k];
-    if (p && Number.isFinite(p.hunger) && Number.isFinite(p.happiness)) pets[k] = { hunger: p.hunger, happiness: p.happiness };
+    if (!p || !Number.isFinite(p.hunger) || !Number.isFinite(p.happiness)) continue;
+    pets[k] = { hunger: p.hunger, happiness: p.happiness, bond: Number.isFinite(p.bond) && p.bond > 0 ? p.bond : 0 };
+    if (typeof p.careDay === 'string' && Number.isFinite(p.care)) Object.assign(pets[k], { careDay: p.careDay, care: p.care });
   }
   const mode = save.mode === 'water' ? 'water' : 'grass';
   return {

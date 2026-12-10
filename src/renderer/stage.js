@@ -5,6 +5,7 @@ import * as P from '../game/pet.js';
 import { createWorld, groundTop, foodRestY, dropFood, updateFoods, dropBall, kickBall, updateBall, BALL_R } from '../game/world.js';
 import { tutorialAdvance, tutorialStep } from '../game/tutorial.js';
 import { decay, feed, cheer, isSad, RESTING_FACTOR } from '../game/needs.js';
+import { addBondTime, addCare, bondLevel, today } from '../game/bond.js';
 import { drawSprite } from './pixels.js';
 
 const SCALE = 4; // ground, particles and items
@@ -43,6 +44,21 @@ setInterval(saveNow, 5000);
 
 const needs = () => save.pets[save.active];
 const setNeeds = (n) => (save.pets[save.active] = n);
+
+// ---- bond ---------------------------------------------------------------------
+let levelUpFor = 0; // seconds to show the "bond grew" bubble
+let levelShown = 1;
+function growBond(next) {
+  const before = bondLevel(needs().bond);
+  setNeeds(next);
+  const after = bondLevel(needs().bond);
+  if (after <= before) return;
+  levelShown = after;
+  levelUpFor = 4;
+  for (let i = 0; i < 5; i++) spawn({ item: 'heart', x: pet.x + rand(-30, 30), y: pet.y - pet.h - rand(0, 20), vy: rand(-60, -30), life: 1.6, scale: 3 });
+  saveNow();
+}
+const care = (kind) => growBond(addCare(needs(), kind, today()));
 
 // ---- particles ----------------------------------------------------------------
 function spawn(p) {
@@ -248,6 +264,7 @@ addEventListener('pointerup', () => {
     const sad = isSad(needs());
     P.poke(pet, { sad });
     setNeeds(cheer(needs(), 3));
+    care('poke');
     barsFor = 3;
     tutorial('click');
   }
@@ -281,6 +298,8 @@ function tick(now) {
   for (const k of Object.keys(save.pets)) save.pets[k] = decay(save.pets[k], dt, k === save.active ? 1 : RESTING_FACTOR);
   const sad = isSad(needs());
   const joyful = needs().happiness > 80 && needs().hunger > 50;
+  growBond(addBondTime(needs(), dt, sad));
+  levelUpFor = Math.max(0, levelUpFor - dt);
 
   hintFor = Math.max(0, hintFor - dt);
   if (tutorialStep(save.tutorial) === 'menu' && (menuStepFor -= dt) <= 0) tutorial('menu');
@@ -296,6 +315,7 @@ function tick(now) {
     if (ev.type === 'ate') {
       tutorial('feed');
       setNeeds(feed(needs(), ev.food.type));
+      care(ev.food.type);
       burst(pet.x + pet.facing * pet.w * 0.4, pet.y - 6, '#d9a066', 8, 60);
       if (ev.food.type !== 'plain') floatItem('heart', pet.x, pet.y - pet.h - 8);
       barsFor = 3;
@@ -304,6 +324,7 @@ function tick(now) {
     if (ev.type === 'refuse') floatItem('puff', ev.food.x, ev.food.y - 6, 4, 0.6);
     if (ev.type === 'play') {
       setNeeds(cheer(needs(), 3));
+      care('play');
       burst(world.ball?.x ?? pet.x, groundTop(world), world.mode === 'water' ? '#9fd3f5' : '#c9b28f', 4, 60);
     }
     if (ev.type === 'splash') burst(ev.x, groundTop(world), '#9fd3f5', 16, 160);
@@ -536,11 +557,12 @@ function draw() {
   skipRect = null;
   if (step) skipRect = drawBubble(strings.tutorial[step], true);
   else if (hintFor > 0) drawBubble(strings.controlHint, false);
+  else if (levelUpFor > 0) drawBubble(`♥ ${strings.bondUp.replace('{n}', levelShown)}`, false);
   else drawBars();
   drawMenuButton();
 }
 
 // Handy from the dev tools console (and used by the DH_SNAPSHOT dev helper).
-window.__dh = { select, feedPet, throwBall, setMode, get pet() { return pet; }, get save() { return save; }, P, world };
+window.__dh = { select, feedPet, throwBall, growBond, setMode, get pet() { return pet; }, get save() { return save; }, P, world };
 
 requestAnimationFrame(tick);
