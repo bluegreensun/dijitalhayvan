@@ -8,7 +8,11 @@ files:
   - LICENSE
 mac:
   category: public.app-category.games
-  target: [dmg, zip]
+  target:
+    - target: dmg
+      arch: [universal]
+    - target: zip
+      arch: [universal]
   icon: build/icon.png
   extendInfo:
     LSUIElement: true # menu bar app, no Dock icon

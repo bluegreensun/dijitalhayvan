@@ -36,6 +36,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: false # unsigned builds
       - uses: softprops/action-gh-release@v2
         with:
+          draft: true
           files: |
             dist/*.dmg
             dist/*.zip
