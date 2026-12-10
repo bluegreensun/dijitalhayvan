@@ -33,12 +33,13 @@ Fourteen animals in a cozy, chibi pixel style, one on screen at a time. Pick one
 - **Ball** (menu): your pet chases and kicks it around (it floats on water). Grab the ball with the mouse to throw it yourself.
 - **Moods**: a very happy pet shows hearts on its own; a sad one ignores the ball, turns its back when clicked and wriggles when picked up. It sleeps lying down and wakes up with a yawn.
 - **Bond** (♥ in the menu): each animal's bond grows with time on screen together (while it is not sad) and with care: food, pats and play, up to a daily limit. Five levels, reached in about a week of normal play. It never goes down.
+- **Sounds** (menu, off by default): tiny 8-bit sounds made by code, no sound files. Each animal has its own voice when you click it (a sad one sounds lower), plus chewing, kicks, splashes and throws.
 - **Drag** the pet and let go to throw it. Birds and bees catch themselves in the air.
 - **Click the ground**: the pet goes there.
 - **Hover** the pet to see its **fullness** (orange) and **happiness** (pink) bars.
 - **Chase the cursor** (menu): a yarn ball appears under your cursor and the pet chases it, wherever the mouse is on the screen. It stays on until you turn it off.
 - **Keyboard control**: press `⌘⌥P` (`Ctrl+Alt+P` on Windows/Linux). `←` `→` walk, `↑` / `Space` jump or fly up, `↓` land or dive, `Esc` exits. Arrow keys are only taken while this mode is on.
-- **Menu**: click the 🐾 tray icon or **right-click the pet**. Pick an animal, Favourite food, Plain food, Treat, Throw a ball, Chase the cursor, Run, Fly, Swim, Keyboard control, Ground (grass/water), Language, Open at login, Show tutorial. Right-click the tray icon for a quick menu.
+- **Menu**: click the 🐾 tray icon or **right-click the pet**. Pick an animal, Favourite food, Plain food, Treat, Throw a ball, Chase the cursor, Run, Fly, Swim, Keyboard control, Ground (grass/water), Language, Sounds, Open at login, Show tutorial. Right-click the tray icon for a quick menu.
 
 A short tutorial runs on first launch (click the × to skip). Everything except the pet and the thin ground strip lets your clicks through, so the window never gets in the way.
 

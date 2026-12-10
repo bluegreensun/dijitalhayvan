@@ -13,6 +13,7 @@ export function newSave(now = Date.now()) {
     lang: null, // null = follow the system language
     tutorial: 0, // tutorial progress, see tutorial.js
     follow: false, // pet chases the mouse cursor
+    sound: false, // little 8-bit sounds, off until turned on
     savedAt: now,
   };
 }
@@ -38,6 +39,7 @@ export function normalize(save, now = Date.now()) {
     lang: ['tr', 'en'].includes(save.lang) ? save.lang : null,
     tutorial: Number.isInteger(save.tutorial) && save.tutorial > 0 ? save.tutorial : 0,
     follow: save.follow === true,
+    sound: save.sound === true,
     savedAt: Number.isFinite(save.savedAt) ? save.savedAt : now,
   };
 }

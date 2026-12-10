@@ -55,6 +55,7 @@ $('bControl').textContent = `⌨️ ${t.control}`;
 $('bControl').title = state.controlShortcut.replace('CommandOrControl', '⌘/Ctrl');
 $('lGround').textContent = t.ground;
 $('lLang').textContent = t.language;
+$('bSound').textContent = `🔊 ${t.sound}`;
 $('bLogin').textContent = t.openAtLogin;
 $('bTutorial').textContent = `💡 ${t.showTutorial}`;
 $('bQuit').textContent = t.quit;
@@ -65,6 +66,7 @@ $('bTreat').addEventListener('click', () => cmd('feed', 'treat'));
 $('bBall').addEventListener('click', () => cmd('ball'));
 $('bFollow').addEventListener('click', () => cmd('follow', !state.following));
 $('bControl').addEventListener('click', () => cmd('control', !state.controlling));
+$('bSound').addEventListener('click', () => cmd('sound', !state.save.sound));
 $('bLogin').addEventListener('click', () => cmd('login', !state.login));
 $('bTutorial').addEventListener('click', () => (cmd('tutorial'), window.close()));
 $('bQuit').addEventListener('click', () => cmd('quit'));
@@ -129,6 +131,7 @@ function render(s) {
   $('bFollow').classList.toggle('on', s.following);
   $('bControl').classList.toggle('on', s.controlling);
   $('bLogin').classList.toggle('on', s.login);
+  $('bSound').classList.toggle('on', !!save.sound);
   groundSeg(save.mode, canChangeMode(kind));
   langSeg(save.lang);
 }

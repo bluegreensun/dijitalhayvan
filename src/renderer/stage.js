@@ -6,7 +6,9 @@ import { createWorld, groundTop, foodRestY, dropFood, updateFoods, dropBall, kic
 import { tutorialAdvance, tutorialStep } from '../game/tutorial.js';
 import { decay, feed, cheer, isSad, RESTING_FACTOR } from '../game/needs.js';
 import { addBondTime, addCare, bondLevel, today } from '../game/bond.js';
+import { VOICES, EFFECTS, SAD_PITCH } from '../game/sounds.js';
 import { drawSprite } from './pixels.js';
+import { play, unlockAudio } from './sound.js';
 
 const SCALE = 4; // ground, particles and items
 const PET_SCALE = 3; // the animals (their sprites are bigger, ~24 px)
@@ -60,6 +62,9 @@ function growBond(next) {
 }
 const care = (kind) => growBond(addCare(needs(), kind, today()));
 
+// ---- sound (off unless turned on in the menu) ------------------------------------------
+const sfx = (sound, pitch = 1) => save.sound && play(sound, pitch);
+
 // ---- particles ----------------------------------------------------------------
 function spawn(p) {
   particles.push({ vx: 0, vy: 0, life: 1, age: 0, size: SCALE, ...p });
@@ -85,6 +90,7 @@ function throwBall() {
   const dir = pet.x < world.width / 2 ? 1 : -1;
   dropBall(world, pet.x + dir * rand(120, 220), BALL_R * 2);
   kickBall(world, dir * rand(40, 120), 0);
+  sfx(EFFECTS.whoosh);
 }
 
 function setMode(mode) {
@@ -150,6 +156,10 @@ api.on('cmd', ({ type, value }) => {
   if (type === 'tutorial') save.tutorial = 0;
   if (type === 'menu-opened') return tutorial('menu');
   if (type === 'lang') save.lang = value;
+  if (type === 'sound') {
+    save.sound = !!value;
+    sfx(VOICES[pet.kind]); // say hello so you know it works
+  }
   if (type === 'mode' && canChangeMode(pet.kind)) setMode(value);
   saveNow();
 });
@@ -223,6 +233,7 @@ addEventListener('pointermove', (e) => {
 
 addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
+  if (save.sound) unlockAudio();
   if (overSkip(e.clientX, e.clientY)) return tutorial('skip');
   if (overMenuButton(e.clientX, e.clientY)) return api.send('stage:open-menu');
   mouse.ball = !overPet(e.clientX, e.clientY) && overBall(e.clientX, e.clientY);
@@ -254,15 +265,18 @@ addEventListener('pointerup', () => {
       world.ball.held = false;
       const v = mouse.dragging ? fling() : { vx: rand(-150, 150), vy: -350 }; // a click bumps it up
       kickBall(world, clampV(v.vx), clampV(v.vy));
+      sfx(mouse.dragging ? EFFECTS.whoosh : EFFECTS.kick);
     }
   } else if (mouse.dragging) {
     const v = fling();
     P.release(pet, v.vx, v.vy);
+    if (Math.hypot(v.vx, v.vy) > 400) sfx(EFFECTS.whoosh);
     setNeeds(cheer(needs(), 2));
     tutorial('drag');
   } else if (mouse.down) {
     const sad = isSad(needs());
     P.poke(pet, { sad });
+    sfx(VOICES[pet.kind], sad ? SAD_PITCH : 1);
     setNeeds(cheer(needs(), 3));
     care('poke');
     barsFor = 3;
@@ -287,6 +301,7 @@ addEventListener('contextmenu', (e) => {
 let last = performance.now();
 let zzzT = 0;
 let tearT = 0;
+let chompT = 0;
 
 function tick(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
@@ -316,6 +331,7 @@ function tick(now) {
       tutorial('feed');
       setNeeds(feed(needs(), ev.food.type));
       care(ev.food.type);
+      sfx(EFFECTS.yum);
       burst(pet.x + pet.facing * pet.w * 0.4, pet.y - 6, '#d9a066', 8, 60);
       if (ev.food.type !== 'plain') floatItem('heart', pet.x, pet.y - pet.h - 8);
       barsFor = 3;
@@ -325,11 +341,17 @@ function tick(now) {
     if (ev.type === 'play') {
       setNeeds(cheer(needs(), 3));
       care('play');
+      sfx(EFFECTS.kick);
       burst(world.ball?.x ?? pet.x, groundTop(world), world.mode === 'water' ? '#9fd3f5' : '#c9b28f', 4, 60);
     }
-    if (ev.type === 'splash') burst(ev.x, groundTop(world), '#9fd3f5', 16, 160);
-    if (ev.type === 'land') burst(ev.x, pet.y, '#c9b28f', 6, 70);
+    if (ev.type === 'splash') burst(ev.x, groundTop(world), '#9fd3f5', 16, 160), sfx(EFFECTS.splash);
+    if (ev.type === 'land') burst(ev.x, pet.y, '#c9b28f', 6, 70), sfx(EFFECTS.land);
   }
+
+  // chewing noises while eating
+  if (pet.state === 'eat') {
+    if ((chompT -= dt) <= 0) (chompT = 0.5), sfx(EFFECTS.chomp);
+  } else chompT = 0;
 
   if (pet.state === 'sleep' && (zzzT -= dt) <= 0) {
     zzzT = 1.2;

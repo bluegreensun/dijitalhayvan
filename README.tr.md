@@ -33,12 +33,13 @@ Sevimli (cozy, chibi) piksel tarzında on dört hayvan var, ekranda aynı anda b
 - **Top** (menü): hayvanın topu kovalayıp iter (suda yüzer). Topu farenle tutup sen de fırlatabilirsin.
 - **Ruh hâli**: çok mutlu bir hayvan kendiliğinden kalp çıkarır; mutsuz olan topu umursamaz, tıklayınca sırtını döner, tutunca kıpırdanır. Uyurken yere yatar, esneyerek uyanır.
 - **Bağ** (menüde ♥): her hayvanın bağı ekranda birlikte geçen zamanla (mutsuz değilken) ve ilgiyle (yemek, okşama, oyun; günlük bir sınıra kadar) güçlenir. Beş seviye var, normal oyunla yaklaşık bir haftada dolar. Hiç azalmaz.
+- **Sesler** (menü, varsayılan kapalı): kodla üretilen minik 8-bit sesler, ses dosyası yok. Her hayvanın tıklayınca kendine özgü bir sesi var (mutsuzken daha kalın), ayrıca çiğneme, top tekmesi, suya düşme ve fırlatma sesleri.
 - Hayvanı **sürükle** ve bırak: fırlatırsın. Kuşlar ve arı havada toparlanır.
 - **Zemine tıkla**: hayvan oraya gider.
 - Farenle hayvanın **üstüne gel**: **tokluk** (turuncu) ve **mutluluk** (pembe) barları görünür.
 - **İmleci kovala** (menü): imlecin altında bir yün yumağı çıkar, fare ekranın neresinde olursa olsun hayvan onu kovalar. Kapatana kadar açık kalır.
 - **Klavyeyle kontrol**: `⌘⌥P` (Windows/Linux'ta `Ctrl+Alt+P`). `←` `→` yürü, `↑` / `Boşluk` zıpla ya da yüksel, `↓` in ya da dal, `Esc` çık. Ok tuşları sadece bu mod açıkken yakalanır.
-- **Menü**: 🐾 tray ikonuna tıkla ya da **hayvana sağ tıkla**. Hayvan seç, Favori yemeği, Mama, İkram, Top at, İmleci kovala, Koş, Uç, Yüz, Klavyeyle kontrol, Zemin (çim/su), Dil, Bilgisayar açılınca başlat, Tutorial'ı göster. Tray ikonuna sağ tıklayınca hızlı menü açılır.
+- **Menü**: 🐾 tray ikonuna tıkla ya da **hayvana sağ tıkla**. Hayvan seç, Favori yemeği, Mama, İkram, Top at, İmleci kovala, Koş, Uç, Yüz, Klavyeyle kontrol, Zemin (çim/su), Dil, Sesler, Bilgisayar açılınca başlat, Tutorial'ı göster. Tray ikonuna sağ tıklayınca hızlı menü açılır.
 
 İlk açılışta kısa bir tutorial çıkar (geçmek için ×). Hayvan ve ince zemin şeridi dışındaki her yer tıklamaları alttaki pencerelere geçirir.
 

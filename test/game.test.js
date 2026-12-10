@@ -7,6 +7,7 @@ import { decay, feed, isSad, HUNGER_PER_HOUR, RESTING_FACTOR } from '../src/game
 import { newSave, normalize, catchUp } from '../src/game/save.js';
 import { createWorld, groundTop, dropFood, updateFoods, dropBall, updateBall } from '../src/game/world.js';
 import * as P from '../src/game/pet.js';
+import { VOICES, EFFECTS, soundLength } from '../src/game/sounds.js';
 import { bondLevel, bondProgress, addBondTime, addCare, BOND_LEVELS, CARE_PER_DAY } from '../src/game/bond.js';
 
 // deterministic random numbers
@@ -433,4 +434,25 @@ test('saves keep the bond; old saves start at zero', () => {
   const old = normalize({ pets: { dog: { hunger: 10, happiness: 10 } } });
   assert.equal(old.pets.dog.bond, 0);
   assert.equal(feed(back.pets.cat).bond, 321, 'feeding keeps the bond');
+});
+
+// ---- sounds ---------------------------------------------------------------------------
+
+test('every animal has a short voice, and every sound is well formed', () => {
+  for (const name of ANIMAL_ORDER) assert.ok(VOICES[name], `${name} has no voice`);
+  for (const [name, snd] of Object.entries({ ...VOICES, ...EFFECTS })) {
+    assert.ok(['square', 'triangle', 'sine', 'sawtooth', 'noise'].includes(snd.wave), name);
+    assert.ok(snd.vol > 0 && snd.vol <= 0.4, `${name} volume`);
+    assert.ok(soundLength(snd) <= 0.5, `${name} is too long`);
+    for (const [f1, f2, start, d] of snd.notes) {
+      assert.ok(d > 0 && start >= 0, name);
+      if (snd.wave !== 'noise') assert.ok(f1 > 0 && f2 > 0, name);
+    }
+  }
+});
+
+test('sound is off unless the player turns it on', () => {
+  assert.equal(newSave().sound, false);
+  assert.equal(normalize({ sound: 'yes' }).sound, false);
+  assert.equal(normalize({ sound: true }).sound, true);
 });
