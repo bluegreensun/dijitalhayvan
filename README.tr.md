@@ -64,7 +64,7 @@ npm start
 
 ## Hayvan ekleme / değiştirme
 
-1. `src/game/sprites/animals.js` içinde çiz. Her satır bir metin; `.` şeffaf, diğer harfler paletteki renkler. Boşluklar yok sayılır (sütunları 4'erli gruplamak için). Yürüme/yüzme için `step`, uçanlar için `flap` karesini satır değişiklikleri olarak ekle.
+1. `src/game/sprites/animals.js` içinde çiz. Her satır bir metin; `.` şeffaf, diğer harfler paletteki renkler. Boşluklar yok sayılır (sütunları 4'erli gruplamak için). Yürüme/yüzme için `step`, uçanlar için `flap` karesini satır değişiklikleri olarak ekle. İstersen `eat` (ağız açık) ve `yawn` (ağız kocaman açık) karelerini de ekle; uyuma, göz kırpma ve mutlu gözler kendiliğinden üretilir.
 2. `src/game/animals.js` içinde neler yapabildiğini yaz ve `ANIMAL_ORDER`'a ekle.
 3. Adını `src/game/i18n.js`'e ekle.
 4. Görmek için `npm run preview -- /tmp/sheet.png`, kontrol için `npm test`.

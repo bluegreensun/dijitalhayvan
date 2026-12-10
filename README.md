@@ -85,7 +85,7 @@ The browser demo runs the same `src/game` and `src/renderer` code in two iframes
 
 ## Add or change an animal
 
-1. Draw it in `src/game/sprites/animals.js`. Each row is a string; `.` is transparent, every other letter is a palette colour. Spaces are ignored (use them to group columns by 4). Add a `step` frame (walk/swim) and, for flyers, a `flap` frame as row overrides.
+1. Draw it in `src/game/sprites/animals.js`. Each row is a string; `.` is transparent, every other letter is a palette colour. Spaces are ignored (use them to group columns by 4). Add a `step` frame (walk/swim) and, for flyers, a `flap` frame as row overrides. Optionally add `eat` (mouth open) and `yawn` (mouth wide open) frames; sleeping, blinking and happy eyes are made automatically.
 2. Describe what it can do in `src/game/animals.js` and add it to `ANIMAL_ORDER`.
 3. Add its name in `src/game/i18n.js`.
 4. `npm run preview -- /tmp/sheet.png` to look at it, `npm test` to check it.

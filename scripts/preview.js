@@ -7,14 +7,14 @@ import { createImage } from './png.js';
 
 const out = process.argv[2] || 'sprite-preview.png';
 const S = 8; // preview scale
-const frames = ['base', 'step', 'flap', 'blink'];
+const frames = ['base', 'step', 'flap', 'blink', 'happy', 'sleep', 'eat', 'yawn'];
 const names = Object.keys(SPRITES);
 const CELL = (Math.max(...names.map((n) => SPRITES[n].base.length), ...names.map((n) => SPRITES[n].base[0].replace(/ /g, '').length)) + 4) * S;
 
 const img = createImage(CELL * frames.length, CELL * (names.length + 1), '#e8f4e8');
 names.forEach((name, row) => {
   frames.forEach((frame, col) => {
-    if (frame !== 'base' && frame !== 'blink' && !SPRITES[name][frame]) return;
+    if (['step', 'flap', 'eat', 'yawn'].includes(frame) && !SPRITES[name][frame]) return;
     const { px } = framePixels(SPRITES[name], frame);
     for (const p of px) img.fillRect(col * CELL + S * 2 + p.x * S, row * CELL + S * 2 + p.y * S, S, S, p.color);
   });

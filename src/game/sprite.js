@@ -10,23 +10,78 @@ function nearFill(rows, x, y) {
   return 'e';
 }
 
+/** Eyes shut: the top pixel of each 2-pixel eye takes the colour next to it. */
+function closeEyes(rows) {
+  return rows.map((row, y) =>
+    [...row].map((ch, x) => (ch === 'e' && rows[y + 1]?.[x] === 'e' ? nearFill(rows, x, y) : ch)).join(''),
+  );
+}
+
+/** Tightly shut (asleep, yawning): each 2-pixel eye becomes a short line (—). */
+function shutEyes(rows) {
+  const out = rows.map((row) => [...row]);
+  rows.forEach((row, y) =>
+    [...row].forEach((ch, x) => {
+      if (ch !== 'e' || rows[y + 1]?.[x] !== 'e') return;
+      out[y][x] = nearFill(rows, x, y);
+      if (isFill(rows[y + 1][x - 1])) out[y + 1][x - 1] = 'e';
+    }),
+  );
+  return out.map((r) => r.join(''));
+}
+
+/** Happy eyes: each 2-pixel eye becomes a little arch (^). */
+function happyEyes(rows) {
+  const out = rows.map((row) => [...row]);
+  rows.forEach((row, y) =>
+    [...row].forEach((ch, x) => {
+      if (ch !== 'e' || rows[y + 1]?.[x] !== 'e') return;
+      out[y + 1][x] = nearFill(rows, x, y + 1);
+      for (const dx of [-1, 1]) if (isFill(rows[y + 1][x + dx])) out[y + 1][x + dx] = 'e';
+    }),
+  );
+  return out.map((r) => r.join(''));
+}
+
 /**
- * Rows for a frame: 'base', 'step', 'flap' or 'blink'. Unknown frames fall
- * back to base. 'blink' is made automatically: the top pixel of each eye ('e')
- * takes the colour next to it, so eyes become a closed line.
+ * Lying down, made automatically: the legs are tucked in (the bottom
+ * `legRows` rows go), the body sinks onto the ground and gets a closing
+ * outline under it. The sprite keeps its size.
+ */
+function lieDown(rows, legRows) {
+  if (!legRows) return rows;
+  const body = rows.slice(0, rows.length - legRows);
+  const under = [...body.at(-1)].map((ch) => (ch === '.' ? '.' : 'k')).join('');
+  const pad = Array(legRows - 1).fill('.'.repeat(rows[0].length));
+  return [...pad, ...body, under];
+}
+
+function applyOverrides(rows, overrides) {
+  if (Array.isArray(overrides)) return overrides.map(clean); // a whole new pose
+  for (const [i, row] of Object.entries(overrides)) rows[Number(i)] = clean(row);
+  return rows;
+}
+
+/**
+ * Rows for a frame. Unknown frames fall back to base.
+ *  - 'base', 'step', 'flap': drawn in animals.js ('step'/'flap' as row overrides).
+ *  - 'blink': base with eyes closed (automatic).
+ *  - 'happy': base with arched eyes (automatic).
+ *  - 'sleep': the drawn `sleep` pose if there is one, else lying down
+ *    (automatic), always with eyes closed.
+ *  - 'eat': the drawn `eat` pose (mouth open), else base.
+ *  - 'yawn': the drawn `yawn` pose (mouth wide open) with eyes closed.
  */
 export function frameRows(sprite, frame = 'base') {
-  const rows = sprite.base.map(clean);
-  if (frame === 'blink') {
-    return rows.map((row, y) =>
-      [...row].map((ch, x) => (ch === 'e' && rows[y + 1]?.[x] === 'e' ? nearFill(rows, x, y) : ch)).join(''),
-    );
+  let rows = sprite.base.map(clean);
+  if (frame === 'blink') return closeEyes(rows);
+  if (frame === 'happy') return happyEyes(rows);
+  if (frame === 'sleep') {
+    rows = sprite.sleep ? applyOverrides(rows, sprite.sleep) : lieDown(rows, sprite.legRows);
+    return shutEyes(rows);
   }
-  const overrides = sprite[frame];
-  if (frame !== 'base' && overrides) {
-    for (const [i, row] of Object.entries(overrides)) rows[Number(i)] = clean(row);
-  }
-  return rows;
+  if (frame !== 'base' && sprite[frame]) rows = applyOverrides(rows, sprite[frame]);
+  return frame === 'yawn' ? shutEyes(rows) : rows;
 }
 
 /** Remove `n` rows from the bottom (legs tucked in while flying / swimming). */
@@ -91,14 +146,18 @@ export function shadeColor(hex, kind) {
  * Sprites without `tintOutline: false` and with an outline next to fills only.
  */
 function outlineColor(sprite, rows, x, y) {
-  const count = {};
-  for (let dy = -1; dy <= 1; dy++)
-    for (let dx = -1; dx <= 1; dx++) {
-      const ch = rows[y + dy]?.[x + dx];
-      if (isFill(ch) && !sprite.flat?.includes(ch)) count[ch] = (count[ch] || 0) + (dx && dy ? 1 : 2);
-    }
-  const best = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
-  return best ? shadeColor(sprite.palette[best[0]], 'outline') : sprite.palette.k;
+  // look next to it first; an outline buried in outline looks one step further
+  for (const r of [1, 2]) {
+    const count = {};
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++) {
+        const ch = rows[y + dy]?.[x + dx];
+        if (isFill(ch) && !sprite.flat?.includes(ch)) count[ch] = (count[ch] || 0) + (dx && dy ? 1 : 2);
+      }
+    const best = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
+    if (best) return shadeColor(sprite.palette[best[0]], 'outline');
+  }
+  return sprite.palette.k;
 }
 
 /** Animals (sprites with legRows) get automatic light; small items stay flat. */

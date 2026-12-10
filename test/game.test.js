@@ -22,7 +22,7 @@ function run(pet, world, seconds, opts = {}) {
 
 test('every sprite frame is rectangular and uses only palette colours', () => {
   for (const [name, s] of Object.entries({ ...SPRITES, ...ITEMS })) {
-    for (const frame of ['base', 'step', 'flap', 'blink']) {
+    for (const frame of ['base', 'step', 'flap', 'blink', 'sleep', 'happy', 'eat', 'yawn']) {
       const rows = frameRows(s, frame);
       assert.ok(rows.every((r) => r.length === rows[0].length), `${name}/${frame} rows differ in width`);
       assert.doesNotThrow(() => framePixels(s, frame), `${name}/${frame}`);
@@ -38,6 +38,79 @@ test('blink closes every 2-pixel eye and changes nothing else', () => {
     assert.ok(eyes(shut) < eyes(open), `${name} does not blink`);
     assert.equal(shut.length, open.length);
   }
+});
+
+test('every frame keeps the sprite size (the pet does not jump around)', () => {
+  for (const [name, s] of Object.entries(SPRITES)) {
+    const base = frameRows(s);
+    for (const frame of ['sleep', 'happy', 'eat', 'yawn']) {
+      const rows = frameRows(s, frame);
+      assert.equal(rows.length, base.length, `${name}/${frame} height`);
+      assert.equal(rows[0].length, base[0].length, `${name}/${frame} width`);
+    }
+  }
+});
+
+test('sleeping animals lie down: legs tucked in, eyes closed', () => {
+  for (const [name, s] of Object.entries(SPRITES)) {
+    if (!s.legRows) continue;
+    const rows = frameRows(s, 'sleep');
+    const blank = (r) => /^\.+$/.test(r);
+    assert.ok(blank(rows[0]), `${name} should be lower while asleep`);
+    assert.ok(!blank(rows.at(-1)), `${name} should rest on the ground`);
+    const openEye = (rs) => rs.some((r, y) => [...r].some((ch, x) => ch === 'e' && rs[y + 1]?.[x] === 'e'));
+    assert.ok(openEye(frameRows(s)) && !openEye(rows), `${name} sleeps with open eyes`);
+  }
+});
+
+test('happy eyes turn into little arches', () => {
+  for (const [name, s] of Object.entries(SPRITES)) {
+    const open = frameRows(s);
+    const happy = frameRows(s, 'happy');
+    assert.notDeepEqual(happy, open, `${name} has no happy face`);
+  }
+});
+
+test('cat, dog and duck open their mouths to eat and yawn', () => {
+  for (const name of ['cat', 'dog', 'duck']) {
+    assert.ok(SPRITES[name].eat && SPRITES[name].yawn, `${name} is missing eat/yawn`);
+    assert.notDeepEqual(frameRows(SPRITES[name], 'eat'), frameRows(SPRITES[name]));
+  }
+});
+
+test('a poked pet is happy for a moment', () => {
+  const world = createWorld(1000, 220, 'grass');
+  const pet = P.createPet('dog', world, 300, seeded(1));
+  P.poke(pet);
+  assert.ok(pet.happy > 0);
+  run(pet, world, 3);
+  assert.equal(pet.happy, 0);
+});
+
+test('eating makes a pet happy', () => {
+  const world = createWorld(1000, 220, 'grass');
+  const pet = P.createPet('cat', world, 500, seeded(1));
+  dropFood(world, 'snack', 520);
+  let happy = false;
+  for (let t = 0; t < 10 && !happy; t += 1 / 60) {
+    updateFoods(world, 1 / 60);
+    const ate = P.update(pet, world, 1 / 60, { rng: seeded(7) }).some((e) => e.type === 'ate');
+    if (ate) happy = pet.happy > 0;
+  }
+  assert.ok(happy);
+});
+
+test('a pet that can yawn sometimes yawns, then carries on', () => {
+  const world = createWorld(1000, 220, 'grass');
+  const pet = P.createPet('cat', world, 300, seeded(3));
+  let yawned = false;
+  for (let t = 0; t < 600 && !yawned; t += 1 / 30) {
+    P.update(pet, world, 1 / 30, { rng: Math.random });
+    yawned = pet.state === 'yawn';
+  }
+  assert.ok(yawned, 'cat never yawned in ten minutes');
+  run(pet, world, 3);
+  assert.notEqual(pet.state, 'yawn');
 });
 
 test('outlines take a dark colour from what they wrap', () => {

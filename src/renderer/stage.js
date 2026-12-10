@@ -343,7 +343,7 @@ function petFrame() {
   const sprite = SPRITES[pet.kind];
   const moving = pet.state === 'move';
   const flip = pet.facing < 0;
-  const legless = pet.loco === 'fly' || (pet.loco === 'swim' && ANIMALS[pet.kind].habitat !== 'water');
+  let legless = pet.loco === 'fly' || (pet.loco === 'swim' && ANIMALS[pet.kind].habitat !== 'water');
   let frame = 'base';
   let bob = 0;
   if (pet.loco === 'fly' && pet.state !== 'sleep') {
@@ -355,10 +355,19 @@ function petFrame() {
     const rate = pet.fast ? 0.08 : pet.loco === 'swim' ? 0.25 : 0.16;
     frame = Math.floor(clock / rate) % 2 ? 'step' : 'base';
   } else if (pet.state === 'eat') {
-    bob = (Math.floor(clock / 0.15) % 2) * PET_SCALE;
+    const chew = Math.floor(clock / 0.15) % 2;
+    if (sprite.eat) frame = chew ? 'eat' : 'base';
+    bob = chew * PET_SCALE;
   } else if (pet.state === 'sleep') {
-    frame = 'blink'; // eyes closed
+    frame = 'sleep'; // lying down, eyes shut
+    legless = false; // the sleep pose already tucks the legs in
     bob = (Math.floor(clock / 0.8) % 2) * PET_SCALE;
+  } else if (pet.state === 'yawn') {
+    frame = 'yawn';
+    bob = -Math.round(Math.sin((pet.timer / 1.6) * Math.PI) * 2) * PET_SCALE; // stretch up a little
+  } else if (pet.happy > 0 && pet.state === 'idle') {
+    frame = 'happy';
+    if (pet.loco === 'walk') bob = -Math.round(Math.abs(Math.sin(pet.happy * Math.PI * 2.5)) * 4) * PET_SCALE; // happy hops
   } else if (pet.state === 'idle' && pet.loco !== 'fly' && clock % 3.7 < 0.14) {
     frame = 'blink';
   }

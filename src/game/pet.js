@@ -2,13 +2,18 @@
 //
 // Coordinates: x = centre of the pet, y = bottom of the pet (its feet), in
 // window pixels. `loco` is how it moves right now: 'walk' | 'fly' | 'swim'.
-// States: idle, move, eat, sleep, dragged, falling.
+// States: idle, move, eat, sleep, yawn, dragged, falling.
+// `happy` counts down seconds of joy (after a pat or a meal); the renderer
+// shows it as arched eyes and little hops.
 import { ANIMALS } from './animals.js';
 import { SPRITES } from './sprites/animals.js';
 import { spriteSize } from './sprite.js';
 import { GRAVITY, groundTop, restY, removeFood } from './world.js';
 
 const EAT_TIME = 1.6;
+const YAWN_TIME = 1.6;
+const HAPPY_TIME = 1.2;
+const canYawn = (pet) => Boolean(SPRITES[pet.kind].yawn) && pet.loco === 'walk';
 const REACH = 10; // px: close enough to a target
 
 export function petSize(kind, scale) {
@@ -40,6 +45,7 @@ export function createPet(kind, world, x = world.width / 2, rng = Math.random) {
     fast: false,
     airTime: 0,
     bubble: null, // { kind: 'question' | 'heart', t }
+    happy: 0,
   };
 }
 
@@ -86,6 +92,7 @@ function decide(pet, world, rng, sad) {
     return moveTo(pet, world, rng() * world.width, restY(world, pet.kind, pet.h, 'fly', rng));
   }
   if (a.canJump && pet.loco === 'swim' && r < 0.2) return jump(pet);
+  if (r > 0.93 && canYawn(pet)) return yawn(pet);
   if (pet.loco !== 'fly' && r < (sad ? 0.35 : 0.12)) {
     pet.state = 'sleep';
     pet.timer = 6 + rng() * 6;
@@ -96,6 +103,11 @@ function decide(pet, world, rng, sad) {
     return moveTo(pet, world, x, restY(world, pet.kind, pet.h, pet.loco, rng));
   }
   goIdle(pet, rng, sad);
+}
+
+function yawn(pet) {
+  pet.state = 'yawn';
+  pet.timer = YAWN_TIME;
 }
 
 function jump(pet) {
@@ -132,6 +144,7 @@ function eatY(pet, world, food, rng) {
 export function update(pet, world, dt, { rng = Math.random, sad = false, manual = false } = {}) {
   const events = [];
   if (pet.bubble && (pet.bubble.t -= dt) <= 0) pet.bubble = null;
+  pet.happy = Math.max(0, pet.happy - dt);
 
   switch (pet.state) {
     case 'dragged':
@@ -142,6 +155,11 @@ export function update(pet, world, dt, { rng = Math.random, sad = false, manual 
       return events;
 
     case 'sleep':
+      if (world.foods.length) goIdle(pet, rng, sad);
+      else if ((pet.timer -= dt) <= 0) canYawn(pet) ? yawn(pet) : goIdle(pet, rng, sad); // wake up with a yawn
+      return events;
+
+    case 'yawn':
       if ((pet.timer -= dt) <= 0 || world.foods.length) goIdle(pet, rng, sad);
       return events;
 
@@ -151,6 +169,7 @@ export function update(pet, world, dt, { rng = Math.random, sad = false, manual 
         if (food) {
           removeFood(world, food.id);
           events.push({ type: 'ate', food });
+          pet.happy = HAPPY_TIME;
         }
         goIdle(pet, rng, sad);
       }
@@ -269,7 +288,8 @@ export function release(pet, vx = 0, vy = 0) {
 /** Click on the pet: wake it up and show a heart. */
 export function poke(pet) {
   pet.bubble = { kind: 'heart', t: 1.2 };
-  if (pet.state === 'sleep') pet.state = 'idle';
+  pet.happy = HAPPY_TIME;
+  if (pet.state === 'sleep' || pet.state === 'yawn') pet.state = 'idle';
 }
 
 const confused = (pet) => {

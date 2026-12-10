@@ -6,9 +6,13 @@
 //  - '.' is transparent. Spaces are ignored, they only group columns by 4 so
 //    rows are easy to count. Every row of a sprite must have the same width.
 //  - 'k' is the outline: sprite.js gives it a dark version of the colour it
-//    wraps. 'e' is an eye; a 2-pixel eye closes by itself for the blink frame.
+//    wraps. 'e' is an eye; a 2-pixel eye closes (blink, sleep, yawn) and
+//    turns into a happy arch (^) by itself.
 //  - Extra frames are written as overrides: { rowIndex: 'replacement row' }.
-//    `step` = second walking/swimming frame, `flap` = wings-up frame.
+//    `step` = second walking/swimming frame, `flap` = wings-up frame,
+//    `eat` = mouth open, `yawn` = mouth wide open (both optional; 'm' is the
+//    inside of the mouth). Sleeping (lying down) is made automatically from
+//    `legRows`; draw a `sleep` pose only to replace it.
 //  - `legRows` = how many rows at the bottom are legs (hidden while flying).
 //  - Draw flat colours: light and shadow are added by sprite.js. Letters listed
 //    in `flat` (small accents: blush, nose, beak) are never shaded.
@@ -16,11 +20,12 @@
 
 const K = '#2a2320'; // outline for items and the fallback for animals
 const E = '#2a2320'; // eyes
+const M = '#7a2e3a'; // inside of an open mouth
 
 export const SPRITES = {
   cat: {
-    palette: { k: K, e: E, o: '#f2a65a', s: '#d77f3c', w: '#fff3e0', c: '#f5a3a3', n: '#e0707a' },
-    flat: 'scn',
+    palette: { k: K, e: E, o: '#f2a65a', s: '#d77f3c', w: '#fff3e0', c: '#f5a3a3', n: '#e0707a', m: M },
+    flat: 'scnm',
     base: [
       '.... .... .... .k.. .... k...',
       '.... .... .... kok. ...k ok..',
@@ -52,12 +57,21 @@ export const SPRITES = {
       18: '.... kook ookk ooko ok.. ....',
       19: '.... .kk. kk.. kk.k k... ....',
     },
+    // mouth open (eating) and wide open (yawning); eyes close by themselves
+    eat: {
+      11: 'kooo ooos ooso oooo ooww mm..',
+    },
+    yawn: {
+      10: 'kooo ooos ooso oooo ooww mmm.',
+      11: 'kooo ooos ooso oooo oowm mn..',
+      12: '.koo oooo oooo oooo ooww wk..',
+    },
     legRows: 2,
   },
 
   dog: {
-    palette: { k: K, e: E, o: '#ddb07c', d: '#9b6b43', w: '#fff3e0', c: '#f5a3a3', n: '#4a3a33', t: '#e86a6a' },
-    flat: 'cnt',
+    palette: { k: K, e: E, o: '#ddb07c', d: '#9b6b43', w: '#fff3e0', c: '#f5a3a3', n: '#4a3a33', t: '#e86a6a', m: M },
+    flat: 'cntm',
     base: [
       '.... .... .... ..kk kkkk kk.. ...',
       '.... .... .... .kdo oooo ook. ...',
@@ -86,6 +100,14 @@ export const SPRITES = {
       15: '.... .koo kook kook ook. .... ...',
       16: '.... .koo kook kook ook. .... ...',
       17: '.... ..kk .kk. .kk. kk.. .... ...',
+    },
+    eat: {
+      9: '..ko oooo oooo oooo ooow wwww mm.',
+    },
+    yawn: {
+      8: '..ko oood dddd oodo oocw wwmm mm.',
+      9: '..ko oooo oooo oooo ooow wmtt ...',
+      10: '..ko oooo oooo oooo oooo wwww k..',
     },
     legRows: 2,
   },
@@ -206,8 +228,8 @@ export const SPRITES = {
   },
 
   duck: {
-    palette: { k: K, e: E, y: '#f9d85c', l: '#fff1a8', o: '#f39c3d', c: '#f5a3a3' },
-    flat: 'oc',
+    palette: { k: K, e: E, y: '#f9d85c', l: '#fff1a8', o: '#f39c3d', c: '#f5a3a3', m: M },
+    flat: 'ocm',
     base: [
       '.... .... ..kk .... ..',
       '.... .... kkyy kk.. ..',
@@ -242,6 +264,19 @@ export const SPRITES = {
       8: 'kyyy ylly yyyy yk.. ..',
       9: 'kyyy yyyy yyyy yyk. ..',
       10: 'kyyy yyyy yyyy yyk. ..',
+    },
+    eat: {
+      6: '.k.k kyyy yyyy yymm m.',
+      7: 'kyky yyyy yyyc yyoo k.',
+      8: 'kyyy llll lyyy ykk. ..',
+    },
+    yawn: {
+      3: '.... ...k yyyy yykk k.',
+      4: '.... ..ky yyyy eyoo ok',
+      5: '.... .kky yyyy eymm m.',
+      6: '.k.k kyyy yyyy yymm m.',
+      7: 'kyky yyyy yyyc yyoo k.',
+      8: 'kyyy llll lyyy ykk. ..',
     },
     legRows: 2,
   },
@@ -563,66 +598,6 @@ export const ITEMS = {
   flakes: {
     palette: { o: '#f08a24', r: '#e03c31' },
     base: ['o.r. o', '.o.o .', 'r.o. r'],
-  },
-  carrot: {
-    palette: { k: K, o: '#f39c3d', g: '#5cc46a' },
-    base: ['...g g', '..kg .', '.ook .', 'ook. .', 'ok.. .'],
-  },
-  clover: {
-    palette: { g: '#5cc46a', d: '#3e9a54' },
-    base: ['.gg. ', 'gdgg ', '.ggd ', '..d. ', '..d. '],
-  },
-  bug: {
-    palette: { k: K, w: '#e6f6ff' },
-    base: ['w.w', 'kkk', '.k.'],
-  },
-  carrot: {
-    palette: { k: K, o: '#f39c3d', g: '#5cc46a' },
-    base: ['...g g', '..kg .', '.ook .', 'ook. .', 'ok.. .'],
-  },
-  clover: {
-    palette: { g: '#5cc46a', d: '#3e9a54' },
-    base: ['.gg. ', 'gdgg ', '.ggd ', '..d. ', '..d. '],
-  },
-  bug: {
-    palette: { k: K, w: '#e6f6ff' },
-    base: ['w.w', 'kkk', '.k.'],
-  },
-  carrot: {
-    palette: { k: K, o: '#f39c3d', g: '#5cc46a' },
-    base: ['...g g', '..kg .', '.ook .', 'ook. .', 'ok.. .'],
-  },
-  clover: {
-    palette: { g: '#5cc46a', d: '#3e9a54' },
-    base: ['.gg. ', 'gdgg ', '.ggd ', '..d. ', '..d. '],
-  },
-  bug: {
-    palette: { k: K, w: '#e6f6ff' },
-    base: ['w.w', 'kkk', '.k.'],
-  },
-  carrot: {
-    palette: { k: K, o: '#f39c3d', g: '#5cc46a' },
-    base: ['...g g', '..kg .', '.ook .', 'ook. .', 'ok.. .'],
-  },
-  clover: {
-    palette: { g: '#5cc46a', d: '#3e9a54' },
-    base: ['.gg. ', 'gdgg ', '.ggd ', '..d. ', '..d. '],
-  },
-  bug: {
-    palette: { k: K, w: '#e6f6ff' },
-    base: ['w.w', 'kkk', '.k.'],
-  },
-  carrot: {
-    palette: { k: K, o: '#f39c3d', g: '#5cc46a' },
-    base: ['...g g', '..kg .', '.ook .', 'ook. .', 'ok.. .'],
-  },
-  clover: {
-    palette: { g: '#5cc46a', d: '#3e9a54' },
-    base: ['.gg. ', 'gdgg ', '.ggd ', '..d. ', '..d. '],
-  },
-  bug: {
-    palette: { k: K, w: '#e6f6ff' },
-    base: ['w.w', 'kkk', '.k.'],
   },
   carrot: {
     palette: { k: K, o: '#f39c3d', g: '#5cc46a' },
