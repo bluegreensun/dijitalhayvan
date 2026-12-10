@@ -45,9 +45,25 @@ Sevimli (cozy, chibi) piksel tarzında on dört hayvan var, ekranda aynı anda b
 
 ## Kurulum
 
-[Releases](../../releases) sayfasından son sürümü indir: `.dmg` (macOS), `.exe` (Windows) veya `.AppImage` (Linux).
+[Releases](../../releases/latest) sayfasından son sürümü indir. Sürümler imzalı değil, bu yüzden sistemin bir kere güvenip güvenmediğini sorar.
 
-Sürümler imzalı değil. macOS'ta ilk açılışta uygulamaya sağ tıkla → **Aç**.
+**macOS** (Intel ve Apple Silicon): `Dijital.Hayvan-…-universal.dmg` dosyasını indir, aç ve **Dijital Hayvan**'ı **Uygulamalar** klasörüne sürükle.
+- İlk açılış: uygulamaya sağ tıkla → **Aç** → **Aç**. macOS 15 (Sequoia) ve sonrasında bu düğme yok: uygulamayı bir kere açmayı dene, sonra **Sistem Ayarları → Gizlilik ve Güvenlik** sayfasında aşağı in ve **Yine de Aç**'a tıkla.
+- Uygulamanın Dock'ta simgesi yok: menü çubuğundaki 🐾'yi ara.
+
+**Windows**: `Dijital.Hayvan.Setup.….exe` uygulamayı kurar; `Dijital.Hayvan.….exe` (taşınabilir) kurmadan çalışır.
+- SmartScreen "Windows bilgisayarınızı korudu" derse **Ek bilgi → Yine de çalıştır**'a tıkla.
+- 🐾 görev çubuğunun bildirim alanında durur (**^** okunun altında gizli olabilir).
+
+**Linux**: `Dijital.Hayvan-….AppImage` dosyasını indir, çalıştırılabilir yap ve çalıştır:
+```bash
+chmod +x Dijital.Hayvan-*.AppImage
+./Dijital.Hayvan-*.AppImage
+```
+- Açılmazsa FUSE 2'yi kur: `sudo apt install libfuse2` (Ubuntu 24.04 ve sonrası: `libfuse2t64`).
+- 🐾 için masaüstünde sistem tepsisi olmalı (GNOME'da: AppIndicator eklentisi).
+
+**Güncellemeler**: yeni sürüm çıkınca menünün üstünde **🎁 Yeni sürüm** düğmesi belirir ve indirme sayfasını açar.
 
 ## Kaynaktan çalıştırma
 

@@ -45,9 +45,25 @@ A short tutorial runs on first launch (click the × to skip). Everything except 
 
 ## Install
 
-Download the latest build from [Releases](../../releases): `.dmg` (macOS), `.exe` (Windows) or `.AppImage` (Linux).
+Download the latest build from [Releases](../../releases/latest). The builds are not code-signed, so your system asks once whether you trust them.
 
-The builds are not code-signed. On macOS, right-click the app → **Open** the first time.
+**macOS** (Intel and Apple Silicon): download `Dijital.Hayvan-…-universal.dmg`, open it and drag **Dijital Hayvan** into **Applications**.
+- First launch: right-click the app → **Open** → **Open**. On macOS 15 (Sequoia) and later this button is gone: try to open the app once, then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
+- The app has no Dock icon: look for the 🐾 in the menu bar.
+
+**Windows**: `Dijital.Hayvan.Setup.….exe` installs the app; `Dijital.Hayvan.….exe` (portable) runs without installing.
+- If SmartScreen says "Windows protected your PC", click **More info → Run anyway**.
+- The 🐾 lives in the system tray (it may be hidden under the **^** arrow).
+
+**Linux**: download `Dijital.Hayvan-….AppImage`, make it executable and run it:
+```bash
+chmod +x Dijital.Hayvan-*.AppImage
+./Dijital.Hayvan-*.AppImage
+```
+- If it does not start, install FUSE 2: `sudo apt install libfuse2` (Ubuntu 24.04 and later: `libfuse2t64`).
+- The 🐾 needs a desktop with a system tray (on GNOME: the AppIndicator extension).
+
+**Updates**: when a new version is out, a **🎁 New version** button appears at the top of the menu and opens the download page.
 
 ## Run from source
 
