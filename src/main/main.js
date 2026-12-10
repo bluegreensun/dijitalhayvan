@@ -1,11 +1,12 @@
 // Main process: the transparent strip window at the bottom of the screen,
 // the menu window, the tray icon and saving.
-import { app, BrowserWindow, ipcMain, screen, globalShortcut } from 'electron';
+import { app, BrowserWindow, ipcMain, screen, globalShortcut, shell, net } from 'electron';
 import { join } from 'node:path';
 import { writeFileSync } from 'node:fs';
 import { loadSave, writeSave } from './store.js';
 import { createTray } from './tray.js';
 import { stringsFor } from '../game/i18n.js';
+import { updateFrom } from '../game/version.js';
 
 const STRIP_HEIGHT = 220; // room above the ground for flying
 const dir = import.meta.dirname;
@@ -101,7 +102,25 @@ const menuState = () => ({
   controlling,
   login: app.getLoginItemSettings().openAtLogin,
   controlShortcut: CONTROL_SHORTCUT,
+  update,
 });
+
+// ---- "a new version is out" (notify only: the menu shows a button that
+// opens the release page; nothing is downloaded or installed) -------------------
+const RELEASES = 'https://api.github.com/repos/bluegreensun/dijitalhayvan/releases/latest';
+// Dev helper: DH_FAKE_UPDATE=9.9.9 pretends that version is out.
+let update = process.env.DH_FAKE_UPDATE ? { version: process.env.DH_FAKE_UPDATE, url: 'https://github.com/bluegreensun/dijitalhayvan/releases' } : null; // { version, url }
+async function checkForUpdate() {
+  if (!app.isPackaged && !process.env.DH_UPDATE_CHECK) return; // not while developing
+  try {
+    const res = await net.fetch(RELEASES, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'dijitalhayvan-update-check' } });
+    if (!res.ok) return;
+    const next = updateFrom(await res.json(), app.getVersion());
+    if (JSON.stringify(next) !== JSON.stringify(update)) (update = next), refreshMenu();
+  } catch {
+    // offline or GitHub unreachable: try again later
+  }
+}
 const refreshMenu = () => menu?.webContents.send('menu:state', menuState());
 
 const command = (type, value) => stage?.webContents.send('cmd', { type, value });
@@ -167,6 +186,7 @@ ipcMain.on('menu:cmd', (_e, { type, value }) => {
     return refreshMenu();
   }
   if (type === 'quit') return app.quit();
+  if (type === 'update') return update && shell.openExternal(update.url);
   command(type, value);
 });
 ipcMain.on('stage:hit', (_e, next) => (hit = next));
@@ -205,6 +225,9 @@ app.whenReady().then(() => {
   // Show the menu on every manual launch (not when started at login), so the
   // user always finds where to pick, feed and steer the pet.
   if (!app.getLoginItemSettings().wasOpenedAtLogin) openMenu();
+
+  checkForUpdate();
+  setInterval(checkForUpdate, 6 * 60 * 60 * 1000); // and every six hours
 
   const reposition = () => stage?.setBounds(stripBounds());
   screen.on('display-metrics-changed', reposition);

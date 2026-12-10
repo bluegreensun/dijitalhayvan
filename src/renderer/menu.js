@@ -66,6 +66,7 @@ $('bTreat').addEventListener('click', () => cmd('feed', 'treat'));
 $('bBall').addEventListener('click', () => cmd('ball'));
 $('bFollow').addEventListener('click', () => cmd('follow', !state.following));
 $('bControl').addEventListener('click', () => cmd('control', !state.controlling));
+$('bUpdate').addEventListener('click', () => cmd('update'));
 $('bSound').addEventListener('click', () => cmd('sound', !state.save.sound));
 $('bLogin').addEventListener('click', () => cmd('login', !state.login));
 $('bTutorial').addEventListener('click', () => (cmd('tutorial'), window.close()));
@@ -132,6 +133,8 @@ function render(s) {
   $('bControl').classList.toggle('on', s.controlling);
   $('bLogin').classList.toggle('on', s.login);
   $('bSound').classList.toggle('on', !!save.sound);
+  $('bUpdate').hidden = !s.update;
+  if (s.update) $('bUpdate').textContent = `🎁 ${t.update.replace('{v}', s.update.version)}`;
   groundSeg(save.mode, canChangeMode(kind));
   langSeg(save.lang);
 }

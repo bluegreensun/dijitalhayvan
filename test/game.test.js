@@ -7,6 +7,7 @@ import { decay, feed, isSad, HUNGER_PER_HOUR, RESTING_FACTOR } from '../src/game
 import { newSave, normalize, catchUp } from '../src/game/save.js';
 import { createWorld, groundTop, dropFood, updateFoods, dropBall, updateBall } from '../src/game/world.js';
 import * as P from '../src/game/pet.js';
+import { isNewer, updateFrom } from '../src/game/version.js';
 import { VOICES, EFFECTS, soundLength } from '../src/game/sounds.js';
 import { bondLevel, bondProgress, addBondTime, addCare, BOND_LEVELS, CARE_PER_DAY } from '../src/game/bond.js';
 
@@ -455,4 +456,23 @@ test('sound is off unless the player turns it on', () => {
   assert.equal(newSave().sound, false);
   assert.equal(normalize({ sound: 'yes' }).sound, false);
   assert.equal(normalize({ sound: true }).sound, true);
+});
+
+// ---- updates ---------------------------------------------------------------------------
+
+test('version numbers compare like versions, not like text', () => {
+  assert.ok(isNewer('v0.10.0', '0.9.9'));
+  assert.ok(isNewer('1.0.0', '0.99.0'));
+  assert.ok(!isNewer('v0.1.0', '0.1.0'));
+  assert.ok(!isNewer('0.1.0', '0.2.0'));
+});
+
+test('only a newer, published GitHub release counts as an update', () => {
+  const rel = { tag_name: 'v0.2.0', html_url: 'https://github.com/bluegreensun/dijitalhayvan/releases/tag/v0.2.0' };
+  assert.deepEqual(updateFrom(rel, '0.1.0'), { version: '0.2.0', url: rel.html_url });
+  assert.equal(updateFrom(rel, '0.2.0'), null);
+  assert.equal(updateFrom({ ...rel, draft: true }, '0.1.0'), null);
+  assert.equal(updateFrom({ ...rel, prerelease: true }, '0.1.0'), null);
+  assert.equal(updateFrom({ ...rel, html_url: 'https://evil.example/x' }, '0.1.0'), null);
+  assert.equal(updateFrom({ message: 'Not Found' }, '0.1.0'), null);
 });

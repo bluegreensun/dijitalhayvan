@@ -68,6 +68,8 @@
       .settings { display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; }
       .settings .label:not(:first-child) { margin-left: 18px; }
       .settings .label { color: var(--mute); }
+      [hidden] { display: none !important; }
+      #bUpdate { margin-left: auto; align-self: flex-start; }
       .foot { display: flex; justify-content: space-between; align-items: center; }
       kbd { font: inherit; border: 2px solid var(--ink); padding: 0 4px; background: var(--card); font-size: 11px; }
     </style>
@@ -83,6 +85,7 @@
         </div>
         <div class="bond" id="heroBond"><span id="lBond"></span> <span class="hearts" id="hBond"></span><div class="bar" id="hBondNext"><i></i></div></div>
       </div>
+      <button class="on" id="bUpdate" hidden></button>
     </div>
 
     <section>
