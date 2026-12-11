@@ -142,7 +142,7 @@ export function shadeColor(hex, kind) {
 
 /**
  * Outline pixels ('k') take a dark version of the fill they wrap, so a yellow
- * duck gets a brown line and a pink pig a plum one (cozy "coloured outlines").
+ * duck gets a brown line and a pink nose a plum one (cozy "coloured outlines").
  * Sprites without `tintOutline: false` and with an outline next to fills only.
  */
 function outlineColor(sprite, rows, x, y) {

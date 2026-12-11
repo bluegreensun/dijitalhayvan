@@ -18,13 +18,12 @@ export const ANIMALS = {
   fish: { habitat: 'water', canSwim: true, speed: 50, runSpeed: 140, food: 'flakes' },
   dolphin: { habitat: 'water', canSwim: true, canJump: true, speed: 70, runSpeed: 190, food: 'snack' },
   rabbit: { habitat: 'land', canWalk: true, hop: true, speed: 45, runSpeed: 150, food: 'carrot' },
-  pig: { habitat: 'land', canWalk: true, speed: 35, runSpeed: 110, food: 'apple' },
   sheep: { habitat: 'land', canWalk: true, speed: 30, runSpeed: 100, food: 'clover' },
   frog: { habitat: 'any', canWalk: true, canSwim: true, hop: true, speed: 35, runSpeed: 110, food: 'bug' },
 };
 
 export const ANIMAL_ORDER = [
-  'cat', 'dog', 'rabbit', 'fox', 'pig', 'sheep', 'horse',
+  'cat', 'dog', 'rabbit', 'fox', 'sheep', 'horse',
   'chicken', 'duck', 'parrot', 'bee', 'frog', 'fish', 'dolphin',
 ];
 

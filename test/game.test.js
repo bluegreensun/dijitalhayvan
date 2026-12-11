@@ -125,9 +125,10 @@ test('outlines take a dark colour from what they wrap', () => {
   assert.notEqual(outline.color, '#2a2320');
 });
 
-test('all fourteen animals have a sprite and a definition', () => {
-  assert.equal(ANIMAL_ORDER.length, 14);
-  assert.equal(new Set(ANIMAL_ORDER).size, 14);
+test('all thirteen animals have a sprite and a definition', () => {
+  assert.equal(ANIMAL_ORDER.length, 13);
+  assert.equal(new Set(ANIMAL_ORDER).size, 13);
+  assert.ok(!ANIMALS.pig && !SPRITES.pig, 'the pig was taken out');
   for (const k of ANIMAL_ORDER) {
     assert.ok(SPRITES[k], k);
     assert.ok(ANIMALS[k], k);

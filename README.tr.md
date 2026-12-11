@@ -11,13 +11,13 @@ Ekranının alt kısmında yaşayan minik bir pixel evcil hayvan. Besle, tutup f
 
 ## Hayvanlar
 
-Sevimli (cozy, chibi) piksel tarzında on dört hayvan var, ekranda aynı anda bir tane olur. **Menüden** seçersin; diğerleri dinlenir (4 kat daha yavaş acıkırlar).
+Sevimli (cozy, chibi) piksel tarzında on üç hayvan var, ekranda aynı anda bir tane olur. **Menüden** seçersin; diğerleri dinlenir (4 kat daha yavaş acıkırlar).
 
 ![Tüm sprite'lar](docs/sprites.png)
 
 | Hayvan | Yürür | Uçar | Yüzer | Zemin |
 |---|:-:|:-:|:-:|---|
-| Kedi, Köpek, Tilki, At, Tavuk, Domuz, Koyun | ✓ | | | çim |
+| Kedi, Köpek, Tilki, At, Tavuk, Koyun | ✓ | | | çim |
 | Tavşan (zıplayarak) | ✓ | | | çim |
 | Kurbağa (zıplayarak) | ✓ | | ✓ | sen seçersin |
 | Ördek | ✓ | ✓ | ✓ | sen seçersin |

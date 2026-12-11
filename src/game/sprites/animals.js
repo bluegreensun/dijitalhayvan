@@ -525,45 +525,6 @@ export const SPRITES = {
     legRows: 2,
   },
 
-  pig: {
-    palette: { k: K, e: E, o: '#f6b3b8', s: '#ee8f99', d: '#b85a6a', c: '#f08a96', q: M },
-    flat: 'dcq',
-    base: [
-      '.... .... .... ..kk ...k k... .',
-      '.... .... .... .kss kkks sk.. .',
-      '.... .... .... .kss soos ssk. .',
-      '.... .... .... .koo oooo ok.. .',
-      '.... .... .... kooo oooo ook. .',
-      '.kk. ..kk kkkk oooo oooe oook .',
-      'kssk kkoo oooo oooo oooe oook .',
-      '.ksk oooo oooo oooo oooo osss k',
-      '.kso oooo oooo oooo oooo osdd k',
-      '..ko oooo oooo oooo ooco osss k',
-      '.koo oooo oooo oooo oooo okkk .',
-      '..ko oooo oooo oooo oooo k... .',
-      '..ko oooo oooo oooo oook .... .',
-      '...k oooo oooo oooo ook. .... .',
-      '.... kkoo oooo oooo kkk. .... .',
-      '.... kssk sskk kkss kssk .... .',
-      '.... kssk ssk. .kss kssk .... .',
-      '.... .kk. kk.. ..kk .kk. .... .',
-    ],
-    step: {
-      14: '.... kkoo oooo oooo kk.. .... .',
-      15: '.... .kss kssk kssk ssk. .... .',
-      16: '.... .kss kssk kssk ssk. .... .',
-      17: '.... ..kk .kk. .kk. kk.. .... .',
-    },
-    eat: {
-      10: '.koooooooooooooooooqqkkk.',
-    },
-    yawn: {
-      10: '.kooooooooooooooooqqqkkk.',
-      11: '..koooooooooooooooqck....',
-    },
-    legRows: 2,
-  },
-
   sheep: {
     palette: { k: K, e: E, w: '#f7f3ea', g: '#e4ddcf', f: '#6b5750', c: '#f5a3a3', q: M },
     flat: 'cq',

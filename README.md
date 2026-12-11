@@ -11,13 +11,13 @@ A tiny pixel-art pet that lives at the bottom of your screen. Feed it, pick it u
 
 ## Animals
 
-Fourteen animals in a cozy, chibi pixel style, one on screen at a time. Pick one in the **menu**; the others rest (they get hungry 4× slower).
+Thirteen animals in a cozy, chibi pixel style, one on screen at a time. Pick one in the **menu**; the others rest (they get hungry 4× slower).
 
 ![All sprites](docs/sprites.png)
 
 | Animal | Walks | Flies | Swims | Ground |
 |---|:-:|:-:|:-:|---|
-| Cat, Dog, Fox, Horse, Chicken, Pig, Sheep | ✓ | | | grass |
+| Cat, Dog, Fox, Horse, Chicken, Sheep | ✓ | | | grass |
 | Rabbit (hops) | ✓ | | | grass |
 | Frog (hops) | ✓ | | ✓ | your choice |
 | Duck | ✓ | ✓ | ✓ | your choice |

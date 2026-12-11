@@ -49,7 +49,7 @@ export const STRINGS = {
     names: {
       cat: 'Kedi', dog: 'Köpek', fox: 'Tilki', horse: 'At', chicken: 'Tavuk',
       duck: 'Ördek', parrot: 'Papağan', bee: 'Arı', fish: 'Balık', dolphin: 'Yunus',
-      rabbit: 'Tavşan', pig: 'Domuz', sheep: 'Koyun', frog: 'Kurbağa',
+      rabbit: 'Tavşan', sheep: 'Koyun', frog: 'Kurbağa',
     },
   },
   en: {
@@ -100,7 +100,7 @@ export const STRINGS = {
     names: {
       cat: 'Cat', dog: 'Dog', fox: 'Fox', horse: 'Horse', chicken: 'Chicken',
       duck: 'Duck', parrot: 'Parrot', bee: 'Bee', fish: 'Fish', dolphin: 'Dolphin',
-      rabbit: 'Rabbit', pig: 'Pig', sheep: 'Sheep', frog: 'Frog',
+      rabbit: 'Rabbit', sheep: 'Sheep', frog: 'Frog',
     },
   },
   de: {
@@ -151,7 +151,7 @@ export const STRINGS = {
     names: {
       cat: 'Katze', dog: 'Hund', fox: 'Fuchs', horse: 'Pferd', chicken: 'Huhn',
       duck: 'Ente', parrot: 'Papagei', bee: 'Biene', fish: 'Fisch', dolphin: 'Delfin',
-      rabbit: 'Hase', pig: 'Schwein', sheep: 'Schaf', frog: 'Frosch',
+      rabbit: 'Hase', sheep: 'Schaf', frog: 'Frosch',
     },
   },
   es: {
@@ -202,7 +202,7 @@ export const STRINGS = {
     names: {
       cat: 'Gato', dog: 'Perro', fox: 'Zorro', horse: 'Caballo', chicken: 'Gallina',
       duck: 'Pato', parrot: 'Loro', bee: 'Abeja', fish: 'Pez', dolphin: 'Delfín',
-      rabbit: 'Conejo', pig: 'Cerdo', sheep: 'Oveja', frog: 'Rana',
+      rabbit: 'Conejo', sheep: 'Oveja', frog: 'Rana',
     },
   },
   fr: {
@@ -253,7 +253,7 @@ export const STRINGS = {
     names: {
       cat: 'Chat', dog: 'Chien', fox: 'Renard', horse: 'Cheval', chicken: 'Poule',
       duck: 'Canard', parrot: 'Perroquet', bee: 'Abeille', fish: 'Poisson', dolphin: 'Dauphin',
-      rabbit: 'Lapin', pig: 'Cochon', sheep: 'Mouton', frog: 'Grenouille',
+      rabbit: 'Lapin', sheep: 'Mouton', frog: 'Grenouille',
     },
   },
   ja: {
@@ -304,7 +304,7 @@ export const STRINGS = {
     names: {
       cat: 'ネコ', dog: 'イヌ', fox: 'キツネ', horse: 'ウマ', chicken: 'ニワトリ',
       duck: 'アヒル', parrot: 'オウム', bee: 'ミツバチ', fish: 'サカナ', dolphin: 'イルカ',
-      rabbit: 'ウサギ', pig: 'ブタ', sheep: 'ヒツジ', frog: 'カエル',
+      rabbit: 'ウサギ', sheep: 'ヒツジ', frog: 'カエル',
     },
   },
   ar: {
@@ -356,7 +356,7 @@ export const STRINGS = {
     names: {
       cat: 'قطة', dog: 'كلب', fox: 'ثعلب', horse: 'حصان', chicken: 'دجاجة',
       duck: 'بطة', parrot: 'ببغاء', bee: 'نحلة', fish: 'سمكة', dolphin: 'دلفين',
-      rabbit: 'أرنب', pig: 'خنزير', sheep: 'خروف', frog: 'ضفدع',
+      rabbit: 'أرنب', sheep: 'خروف', frog: 'ضفدع',
     },
   },
 };
