@@ -1,7 +1,7 @@
 {
   "name": "dijitalhayvan",
   "productName": "Dijital Hayvan",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "A tiny pixel-art desktop pet that lives at the bottom of your screen. Feed it, throw it, make it run, fly and swim.",
   "type": "module",
   "main": "src/main/main.js",
