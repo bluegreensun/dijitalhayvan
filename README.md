@@ -33,6 +33,7 @@ Fourteen animals in a cozy, chibi pixel style, one on screen at a time. Pick one
 - **Ball** (menu): your pet chases and kicks it around (it floats on water). Grab the ball with the mouse to throw it yourself.
 - **Moods**: a very happy pet shows hearts on its own; a sad one ignores the ball, turns its back when clicked and wriggles when picked up. It sleeps lying down and wakes up with a yawn.
 - **Bond** (♥ in the menu): each animal's bond grows with time on screen together (while it is not sad) and with care: food, pats and play, up to a daily limit. Five levels, reached in about a week of normal play. It never goes down.
+- **Night and seasons**: they follow your clock and calendar. In the evening the strip gets dark and fireflies come out, and pets sleep longer. Snow in winter, flowers and petals in spring, fallen leaves in autumn.
 - **Sounds** (menu, off by default): tiny 8-bit sounds made by code, no sound files. Each animal has its own voice when you click it (a sad one sounds lower), plus chewing, kicks, splashes and throws.
 - **Drag** the pet and let go to throw it. Birds and bees catch themselves in the air.
 - **Click the ground**: the pet goes there.

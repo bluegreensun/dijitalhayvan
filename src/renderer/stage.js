@@ -9,6 +9,7 @@ import { addBondTime, addCare, bondLevel, today } from '../game/bond.js';
 import { VOICES, EFFECTS, SAD_PITCH } from '../game/sounds.js';
 import { drawSprite } from './pixels.js';
 import { play, unlockAudio } from './sound.js';
+import { nightness, seasonOf } from '../game/sky.js';
 
 const SCALE = 4; // ground, particles and items
 const PET_SCALE = 3; // the animals (their sprites are bigger, ~24 px)
@@ -61,6 +62,43 @@ function growBond(next) {
   saveNow();
 }
 const care = (kind) => growBond(addCare(needs(), kind, today()));
+
+// ---- night and seasons, from the real clock and calendar ------------------------------
+let fakeTime = null; // dev: __dh.setTime('2026-01-10T22:00') to look at a winter night
+const now = () => (fakeTime ? new Date(fakeTime) : new Date());
+let night = nightness(now());
+let season = seasonOf(now());
+setInterval(() => ((night = nightness(now())), (season = seasonOf(now()))), 10000);
+
+// Grass colours by season: top edge, body, dark tufts and little dots (flowers, leaves).
+const GRASS = {
+  spring: { top: '#7ccf63', body: '#55ad48', dark: '#3f8f3a', dots: ['#ff9ec7', '#ffe066', '#ffffff'] },
+  summer: { top: '#6cc35f', body: '#4fa846', dark: '#3f8f3a', dots: [] },
+  autumn: { top: '#c3b04c', body: '#8f9a3e', dark: '#6f7a2e', dots: ['#e07b39', '#c8452c', '#e8b23a'] },
+  winter: { top: '#f4f8ff', body: '#7a9c74', dark: '#5f8259', dots: [] }, // snow on top
+};
+const WATER = {
+  winter: { body: '#5f9ed6', deep: '#4b86bf', foam: '#e3f2ff' }, // a little icy
+  other: { body: '#3d8fd6', deep: '#2f75b8', foam: '#9fd3f5' },
+};
+// what falls from the sky: snow in winter, leaves in autumn, petals in spring
+const FALLING = {
+  winter: { every: 0.12, colors: ['#ffffff', '#eef6ff'], vy: [22, 40], drift: 18 },
+  autumn: { every: 1.1, colors: ['#e07b39', '#c8452c', '#e8b23a'], vy: [25, 45], drift: 40 },
+  spring: { every: 2.2, colors: ['#ffb3d1', '#ffffff'], vy: [18, 30], drift: 30 },
+};
+let fallT = 0;
+function updateFalling(dt) {
+  const f = FALLING[season];
+  if (!f || (fallT -= dt) > 0) return;
+  fallT = f.every;
+  const vy = rand(...f.vy);
+  const top = groundTop(world);
+  spawn({
+    x: rand(0, world.width), y: -4, vx: rand(-f.drift, f.drift) / 2, vy, life: top / vy,
+    color: f.colors[Math.floor(Math.random() * f.colors.length)], sway: rand(0, 6),
+  });
+}
 
 // ---- sound (off unless turned on in the menu) ------------------------------------------
 const sfx = (sound, pitch = 1) => save.sound && play(sound, pitch);
@@ -326,7 +364,8 @@ function tick(now) {
 
   updateFoods(world, dt);
   updateBall(world, dt);
-  for (const ev of P.update(pet, world, dt, { sad, manual: controlling, joyful })) {
+  updateFalling(dt);
+  for (const ev of P.update(pet, world, dt, { sad, manual: controlling, joyful, night })) {
     if (ev.type === 'ate') {
       tutorial('feed');
       setNeeds(feed(needs(), ev.food.type));
@@ -364,6 +403,7 @@ function tick(now) {
 
   for (const p of particles) {
     p.age += dt;
+    if (p.sway !== undefined) p.vx += Math.sin(clock * 2 + p.sway) * 20 * dt; // flutter
     p.vy += (p.gravity || 0) * dt;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
@@ -386,26 +426,59 @@ function drawGround() {
   const top = groundTop(world);
   const W = world.width;
   if (world.mode === 'grass') {
-    ctx.fillStyle = '#4fa846';
+    const g = GRASS[season];
+    ctx.fillStyle = g.body;
     ctx.fillRect(0, top + 4, W, world.height - top);
-    ctx.fillStyle = '#6cc35f';
+    ctx.fillStyle = g.top;
     ctx.fillRect(0, top, W, 4);
     for (let x = 0; x < W; x += 4) {
       const n = hash(x / 4) % 13; // fixed pseudo-random pattern
       if (n < 3) ctx.fillRect(x, top - 4, 4, 4);
       if (n === 0) ctx.fillRect(x, top - 8, 4, 4);
       if (n === 5 || n === 9) {
-        ctx.fillStyle = '#3f8f3a';
+        ctx.fillStyle = g.dark;
         ctx.fillRect(x, top + 8 + (n % 2) * 4, 4, 4);
-        ctx.fillStyle = '#6cc35f';
+        ctx.fillStyle = g.top;
+      }
+      // flowers in spring, fallen leaves in autumn
+      if (g.dots.length && hash(x / 4 + 999) % 11 === 0) {
+        ctx.fillStyle = g.dots[hash(x) % g.dots.length];
+        ctx.fillRect(x, top - 4 - (hash(x + 7) % 2) * 4, 4, 4);
+        ctx.fillStyle = g.top;
       }
     }
   } else {
-    ctx.fillStyle = '#3d8fd6';
+    const w = season === 'winter' ? WATER.winter : WATER.other;
+    ctx.fillStyle = w.body;
     ctx.fillRect(0, top, W, world.height - top);
-    ctx.fillStyle = '#2f75b8';
+    ctx.fillStyle = w.deep;
     ctx.fillRect(0, world.height - 8, W, 8);
   }
+}
+
+/** Night: tint everything drawn so far a deep blue, then light the fireflies. */
+function drawNight() {
+  if (night <= 0) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-atop'; // only over what is drawn, the desktop stays clear
+  ctx.fillStyle = `rgba(18, 26, 70, ${0.42 * night})`;
+  ctx.fillRect(0, 0, world.width, world.height);
+  ctx.restore();
+  if (season === 'winter') return; // no fireflies in the snow
+  const top = groundTop(world);
+  const count = Math.round((world.width / 90) * night);
+  for (let i = 0; i < count; i++) {
+    const glow = (Math.sin(clock * (1.3 + (hash(i) % 7) / 5) + i) + 1) / 2;
+    if (glow < 0.35) continue;
+    const x = Math.round(((hash(i * 3) % 1000) / 1000) * world.width + Math.sin(clock * 0.4 + i) * 30);
+    const y = Math.round(top - 14 - (hash(i * 5) % 70) + Math.sin(clock * 0.7 + i * 2) * 8);
+    ctx.globalAlpha = glow * night;
+    ctx.fillStyle = '#fff3a0';
+    ctx.fillRect(Math.round(x / 4) * 4, Math.round(y / 4) * 4, 4, 4);
+    ctx.globalAlpha = glow * night * 0.35;
+    ctx.fillRect(Math.round(x / 4) * 4 - 4, Math.round(y / 4) * 4 - 4, 12, 12);
+  }
+  ctx.globalAlpha = 1;
 }
 
 function drawWaterFront() {
@@ -413,7 +486,7 @@ function drawWaterFront() {
   const top = groundTop(world);
   ctx.fillStyle = 'rgba(40, 115, 200, 0.35)';
   ctx.fillRect(0, top + 4, world.width, world.height - top);
-  ctx.fillStyle = '#9fd3f5';
+  ctx.fillStyle = season === 'winter' ? WATER.winter.foam : WATER.other.foam;
   for (let x = 0; x < world.width; x += 8) {
     const up = Math.sin(x * 0.04 + clock * 2.5) > 0.3;
     ctx.fillRect(x, top + (up ? 0 : 4), 8, 4);
@@ -579,6 +652,7 @@ function draw() {
   if (following && cursor && cursor.x >= 0 && cursor.x <= world.width) {
     drawSprite(ctx, ITEMS.yarn, { x: cursor.x, y: foodRestY(world), scale: 3 });
   }
+  drawNight(); // before the speech bubbles and bars, which stay easy to read
 
   const step = tutorialStep(save.tutorial);
   skipRect = null;
@@ -590,6 +664,8 @@ function draw() {
 }
 
 // Handy from the dev tools console (and used by the DH_SNAPSHOT dev helper).
-window.__dh = { select, feedPet, throwBall, growBond, setMode, get pet() { return pet; }, get save() { return save; }, P, world };
+window.__dh = {
+  setTime: (t) => ((fakeTime = t), (night = nightness(now())), (season = seasonOf(now()))),
+  select, feedPet, throwBall, growBond, setMode, get pet() { return pet; }, get save() { return save; }, P, world };
 
 requestAnimationFrame(tick);

@@ -7,6 +7,7 @@ import { decay, feed, isSad, HUNGER_PER_HOUR, RESTING_FACTOR } from '../src/game
 import { newSave, normalize, catchUp } from '../src/game/save.js';
 import { createWorld, groundTop, dropFood, updateFoods, dropBall, updateBall } from '../src/game/world.js';
 import * as P from '../src/game/pet.js';
+import { nightness, seasonOf } from '../src/game/sky.js';
 import { STRINGS, LANGS, stringsFor } from '../src/game/i18n.js';
 import { isNewer, updateFrom } from '../src/game/version.js';
 import { VOICES, EFFECTS, soundLength } from '../src/game/sounds.js';
@@ -503,4 +504,36 @@ test('system locales pick the right language, unknown ones fall back to English'
   assert.equal(stringsFor('xx'), STRINGS.en);
   assert.equal(normalize({ lang: 'ja' }).lang, 'ja');
   assert.equal(normalize({ lang: 'klingon' }).lang, null);
+});
+
+// ---- night and seasons -----------------------------------------------------------------
+
+test('night follows the clock, with a soft dusk and dawn', () => {
+  const at = (h, m = 0) => new Date(2026, 5, 1, h, m);
+  assert.equal(nightness(at(12)), 0);
+  assert.equal(nightness(at(23)), 1);
+  assert.equal(nightness(at(3)), 1);
+  assert.ok(nightness(at(19, 30)) > 0 && nightness(at(19, 30)) < 1);
+  assert.ok(nightness(at(6)) > 0 && nightness(at(6)) < 1);
+  assert.equal(nightness(at(7)), 0);
+});
+
+test('seasons follow the calendar', () => {
+  const m = (month) => seasonOf(new Date(2026, month, 15));
+  assert.deepEqual([0, 3, 6, 9, 11].map(m), ['winter', 'spring', 'summer', 'autumn', 'winter']);
+});
+
+test('pets sleep more at night', () => {
+  const sleepy = (night) => {
+    const world = createWorld(1000, 220, 'grass');
+    const pet = P.createPet('dog', world, 500, seeded(1));
+    const rng = seeded(9);
+    let asleep = 0;
+    for (let t = 0; t < 600; t += 1 / 10) {
+      P.update(pet, world, 1 / 10, { rng, night });
+      if (pet.state === 'sleep') asleep++;
+    }
+    return asleep;
+  };
+  assert.ok(sleepy(1) > sleepy(0) * 1.5, `night ${sleepy(1)} vs day ${sleepy(0)}`);
 });

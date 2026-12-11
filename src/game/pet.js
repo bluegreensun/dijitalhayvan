@@ -80,7 +80,7 @@ function setLoco(pet, _world, loco) {
 }
 
 /** Choose what to do next when idle. */
-function decide(pet, world, rng, sad, joyful) {
+function decide(pet, world, rng, sad, joyful, night = 0) {
   const a = ANIMALS[pet.kind];
   if (world.ball && !world.ball.held && !sad) return chaseBall(pet, world, rng);
   if (joyful && rng() < 0.15) {
@@ -104,9 +104,10 @@ function decide(pet, world, rng, sad, joyful) {
   }
   if (a.canJump && pet.loco === 'swim' && r < 0.2) return jump(pet);
   if (r > 0.93 && canYawn(pet)) return yawn(pet);
-  if (pet.loco !== 'fly' && r < (sad ? 0.35 : 0.12)) {
+  // sleepier when sad, and at night (night: 0 = day .. 1 = night)
+  if (pet.loco !== 'fly' && r < Math.max(sad ? 0.35 : 0.12, 0.45 * night)) {
     pet.state = 'sleep';
-    pet.timer = 6 + rng() * 6;
+    pet.timer = (6 + rng() * 6) * (1 + night * 2); // long naps at night
     return;
   }
   if (r < 0.75) {
@@ -163,7 +164,7 @@ function eatY(pet, world, food, rng) {
  * { type: 'ate', food } | { type: 'splash', x } | { type: 'land', x }
  * manual = true stops the pet from deciding to wander (keyboard control).
  */
-export function update(pet, world, dt, { rng = Math.random, sad = false, manual = false, joyful = false } = {}) {
+export function update(pet, world, dt, { rng = Math.random, sad = false, manual = false, joyful = false, night = 0 } = {}) {
   const events = [];
   pet.treats = Math.max(0, pet.treats - dt / TREAT_FORGET);
   if (pet.bubble && (pet.bubble.t -= dt) <= 0) pet.bubble = null;
@@ -209,7 +210,7 @@ export function update(pet, world, dt, { rng = Math.random, sad = false, manual 
 
   if (pet.state === 'idle') {
     // manual: the player is steering (keyboard), so no wandering off
-    if ((pet.timer -= dt) <= 0) manual ? goIdle(pet, rng, sad) : decide(pet, world, rng, sad, joyful);
+    if ((pet.timer -= dt) <= 0) manual ? goIdle(pet, rng, sad) : decide(pet, world, rng, sad, joyful, night);
     return events;
   }
 
