@@ -84,12 +84,11 @@ export function kickBall(world, vx, vy) {
 
 export function updateBall(world, dt) {
   const b = world.ball;
-  if (!b) return;
+  if (!b || b.held) return; // in the player's hand: no physics, and it does not expire
   if ((b.age += dt) >= BALL_LIFE) {
     world.ball = null;
     return;
   }
-  if (b.held) return;
   const rest = ballRestY(world);
   b.vy += GRAVITY * dt;
   b.x += b.vx * dt;

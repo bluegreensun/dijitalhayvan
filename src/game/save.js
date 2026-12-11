@@ -2,6 +2,7 @@
 import { ANIMAL_ORDER, modeFor } from './animals.js';
 import { decay, freshNeeds, RESTING_FACTOR } from './needs.js';
 import { LANGS } from './i18n.js';
+import { CARE_PER_DAY } from './bond.js';
 
 export const SAVE_VERSION = 1;
 
@@ -28,8 +29,11 @@ export function normalize(save, now = Date.now()) {
   for (const k of ANIMAL_ORDER) {
     const p = save.pets?.[k];
     if (!p || !Number.isFinite(p.hunger) || !Number.isFinite(p.happiness)) continue;
-    pets[k] = { hunger: p.hunger, happiness: p.happiness, bond: Number.isFinite(p.bond) && p.bond > 0 ? p.bond : 0 };
-    if (typeof p.careDay === 'string' && Number.isFinite(p.care)) Object.assign(pets[k], { careDay: p.careDay, care: p.care });
+    const pct = (v) => Math.max(0, Math.min(100, v));
+    pets[k] = { hunger: pct(p.hunger), happiness: pct(p.happiness), bond: Number.isFinite(p.bond) && p.bond > 0 ? p.bond : 0 };
+    if (typeof p.careDay === 'string' && Number.isFinite(p.care)) {
+      Object.assign(pets[k], { careDay: p.careDay.slice(0, 10), care: Math.max(0, Math.min(CARE_PER_DAY, p.care)) });
+    }
   }
   const mode = save.mode === 'water' ? 'water' : 'grass';
   return {
@@ -41,7 +45,7 @@ export function normalize(save, now = Date.now()) {
     tutorial: Number.isInteger(save.tutorial) && save.tutorial > 0 ? save.tutorial : 0,
     follow: save.follow === true,
     sound: save.sound === true,
-    savedAt: Number.isFinite(save.savedAt) ? save.savedAt : now,
+    savedAt: Number.isFinite(save.savedAt) && save.savedAt > 0 ? save.savedAt : now,
   };
 }
 

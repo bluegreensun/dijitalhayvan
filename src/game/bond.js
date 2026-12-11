@@ -32,8 +32,8 @@ export function addBondTime(needs, seconds, sad = false) {
 
 /** A caring act ('favorite', 'plain', 'treat', 'poke', 'play') on `day` (any day key, e.g. 2026-12-10). */
 export function addCare(needs, kind, day) {
-  const used = needs.careDay === day ? needs.care || 0 : 0;
-  const gain = Math.min(CARE[kind] || 0, CARE_PER_DAY - used);
+  const used = needs.careDay === day ? Math.max(0, Math.min(CARE_PER_DAY, needs.care || 0)) : 0;
+  const gain = Math.max(0, Math.min(CARE[kind] || 0, CARE_PER_DAY - used)); // never takes bond away
   return { ...needs, bond: (needs.bond || 0) + gain, care: used + gain, careDay: day };
 }
 

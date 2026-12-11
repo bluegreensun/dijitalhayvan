@@ -538,3 +538,97 @@ test('pets sleep more at night', () => {
   };
   assert.ok(sleepy(1) > sleepy(0) * 1.5, `night ${sleepy(1)} vs day ${sleepy(0)}`);
 });
+
+// ---- flyers stay where they belong (found by fuzzing) ---------------------------------
+
+const settle = (pet, world, seconds, rng = () => 0.5, opts = {}) => {
+  for (let t = 0; t < seconds; t += 0.05) {
+    updateFoods(world, 0.05);
+    updateBall(world, 0.05);
+    P.update(pet, world, 0.05, { rng, ...opts });
+  }
+};
+
+test('a flyer that tumbles after a mode switch never ends up under the ground', () => {
+  for (const kind of ['duck', 'parrot', 'bee']) {
+    const world = createWorld(1200, 220, 'water', 3);
+    const pet = P.createPet(kind, world, 600, () => 0.5);
+    pet.y = 170; // swimming or low over the water
+    world.mode = 'grass';
+    P.resettle(pet, world);
+    let lowest = 0;
+    for (let t = 0; t < 2; t += 0.05) (P.update(pet, world, 0.05, { rng: () => 0.5 }), (lowest = Math.max(lowest, pet.state === 'falling' ? 0 : pet.y)));
+    assert.ok(lowest <= groundTop(world) + 4, `${kind} y ${lowest} below the grass`);
+  }
+});
+
+test('a parrot or bee dropped into water flies off instead of swimming', () => {
+  for (const kind of ['parrot', 'bee']) {
+    const world = createWorld(1200, 220, 'water', 3);
+    const pet = P.createPet(kind, world, 600, () => 0.5);
+    P.grab(pet);
+    P.dragTo(pet, world, 600, 170);
+    P.release(pet, 0, 0);
+    settle(pet, world, 4);
+    assert.notEqual(pet.loco, 'swim', kind);
+    assert.ok(pet.y <= groundTop(world), `${kind} y ${pet.y} under the water`);
+  }
+});
+
+test('a bee goes down to food that is still falling, not to the top of the screen', () => {
+  const world = createWorld(1200, 220, 'grass', 3);
+  const pet = P.createPet('bee', world, 600, () => 0.5);
+  pet.y = 100;
+  dropFood(world, 'flower', 620);
+  updateFoods(world, 0.05);
+  P.update(pet, world, 0.05, { rng: () => 0.5 });
+  assert.ok(pet.target.y > groundTop(world) - 20, `target y ${pet.target.y}`);
+  settle(pet, world, 6);
+  assert.equal(world.foods.length, 0, 'the bee ate it');
+});
+
+test('a flyer chasing the ball stays a flyer until it lands', () => {
+  const world = createWorld(1200, 220, 'grass', 3);
+  const pet = P.createPet('parrot', world, 600, () => 0.5);
+  P.commandFly(pet, world, () => 0.3);
+  settle(pet, world, 10);
+  assert.equal(pet.loco, 'fly');
+  dropBall(world, 900, 200);
+  pet.state = 'idle';
+  pet.timer = 0;
+  P.update(pet, world, 0.05, { rng: () => 0.5 });
+  world.ball.held = true; // the player picks it up mid-chase
+  P.update(pet, world, 0.05, { rng: () => 0.5 });
+  assert.ok(pet.loco === 'fly' || pet.y >= groundTop(world), `idle ${pet.loco} at y ${pet.y} in mid-air`);
+});
+
+test('a walker never stays idle in mid-air', () => {
+  const world = createWorld(1200, 220, 'grass', 3);
+  const pet = P.createPet('cat', world, 600, () => 0.5);
+  pet.y = 80; // e.g. a stale position after a resize
+  settle(pet, world, 3);
+  assert.equal(pet.y, groundTop(world) + 4);
+});
+
+test('bond never goes down, even with a damaged care counter', () => {
+  const s = normalize({ pets: { cat: { hunger: 50, happiness: 50, bond: 100, care: 500, careDay: '2026-12-11' } } });
+  assert.ok(addCare(s.pets.cat, 'favorite', '2026-12-11').bond >= 100);
+  const cheat = normalize({ pets: { cat: { hunger: 50, happiness: 50, bond: 0, care: -1e9, careDay: '2026-12-11' } } });
+  let n = cheat.pets.cat;
+  for (let i = 0; i < 100; i++) n = addCare(n, 'favorite', '2026-12-11');
+  assert.ok(n.bond <= CARE_PER_DAY, `care gave ${n.bond} in a day`);
+  const wild = normalize({ pets: { cat: { hunger: -500, happiness: 1e300 } }, tutorial: 999999, savedAt: -5 });
+  assert.equal(wild.pets.cat.hunger, 0);
+  assert.equal(wild.pets.cat.happiness, 100);
+});
+
+test('a ball the player is holding does not vanish', () => {
+  const world = createWorld(1200, 220, 'grass', 3);
+  dropBall(world, 600, 100);
+  world.ball.held = true;
+  for (let t = 0; t < 60; t += 0.05) updateBall(world, 0.05);
+  assert.ok(world.ball, 'still there after a minute in the hand');
+  world.ball.held = false;
+  for (let t = 0; t < 30; t += 0.05) updateBall(world, 0.05);
+  assert.equal(world.ball, null, 'goes away once let go');
+});

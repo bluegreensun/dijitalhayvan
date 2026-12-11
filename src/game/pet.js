@@ -8,7 +8,7 @@
 import { ANIMALS } from './animals.js';
 import { SPRITES } from './sprites/animals.js';
 import { spriteSize } from './sprite.js';
-import { GRAVITY, BALL_R, groundTop, restY, removeFood, kickBall } from './world.js';
+import { GRAVITY, BALL_R, groundTop, restY, foodRestY, removeFood, kickBall } from './world.js';
 
 const EAT_TIME = 1.6;
 const YAWN_TIME = 1.6;
@@ -62,10 +62,19 @@ function speedOf(pet, sad) {
   return sad ? s * 0.6 : s;
 }
 
-function moveTo(pet, world, x, y, { fast = false, foodId = null } = {}) {
+// land: the way of moving to switch to on arrival. A flyer keeps flying until
+// it touches down, so an interrupted landing never leaves a walker in mid-air.
+function moveTo(pet, world, x, y, { fast = false, foodId = null, land = null } = {}) {
   pet.state = 'move';
   pet.fast = fast;
-  pet.target = { x: clampX(pet, world, x), y, foodId };
+  pet.target = { x: clampX(pet, world, x), y, foodId, land };
+}
+
+/** Lowest y a pet that is not flying can rest at (smaller y = higher up). */
+function highestRest(pet, world) {
+  const top = groundTop(world);
+  if (pet.loco === 'walk') return top + 4;
+  return ANIMALS[pet.kind].habitat === 'water' ? top + pet.h + 6 : top + Math.round(pet.h * 0.3);
 }
 
 function goIdle(pet, rng, sad) {
@@ -94,8 +103,7 @@ function decide(pet, world, rng, sad, joyful, night = 0) {
 
   // A flying animal that can land sometimes comes down.
   if (pet.loco === 'fly' && home !== 'fly' && r < 0.3) {
-    setLoco(pet, world, home);
-    return moveTo(pet, world, pet.x + (rng() - 0.5) * 200, restY(world, pet.kind, pet.h, home, rng));
+    return moveTo(pet, world, pet.x + (rng() - 0.5) * 200, restY(world, pet.kind, pet.h, home, rng), { land: home });
   }
   // Ground / water animals that can fly sometimes take off.
   if (pet.loco !== 'fly' && a.canFly && r < 0.15) {
@@ -119,7 +127,7 @@ function decide(pet, world, rng, sad, joyful, night = 0) {
 
 function chaseBall(pet, world, rng) {
   const b = world.ball;
-  moveTo(pet, world, b.x, eatY(pet, world, b, rng), { fast: true });
+  moveTo(pet, world, b.x, eatY(pet, world, rng), { fast: true, land: landingFor(pet, world) });
   pet.target.ball = true;
 }
 
@@ -148,15 +156,16 @@ function nearestFood(pet, world) {
   return best;
 }
 
-/** y the pet should reach to eat a food item, given how it is moving. */
-function eatY(pet, world, food, rng) {
+/** A flyer that can land comes down next to food or the ball. */
+const landingFor = (pet, world) =>
+  pet.loco === 'fly' && homeLoco(pet.kind, world.mode) !== 'fly' ? homeLoco(pet.kind, world.mode) : null;
+
+/** y the pet should reach to eat food (or play with the ball), given how it is moving. */
+function eatY(pet, world, rng) {
   if (pet.loco === 'swim' && ANIMALS[pet.kind].habitat === 'water') return groundTop(world) + pet.h + 2;
-  if (pet.loco === 'fly' && homeLoco(pet.kind, world.mode) === 'fly') return food.y + 4; // hover on it
-  if (pet.loco === 'fly') {
-    // land next to it
-    setLoco(pet, world, homeLoco(pet.kind, world.mode));
-  }
-  return restY(world, pet.kind, pet.h, pet.loco, rng);
+  // always-flyers hover where the food comes to rest (it may still be falling)
+  if (pet.loco === 'fly' && homeLoco(pet.kind, world.mode) === 'fly') return Math.min(foodRestY(world), groundTop(world));
+  return restY(world, pet.kind, pet.h, landingFor(pet, world) || pet.loco, rng);
 }
 
 /**
@@ -205,7 +214,22 @@ export function update(pet, world, dt, { rng = Math.random, sad = false, manual 
   // idle / move: food always wins
   const food = nearestFood(pet, world);
   if (food && !pet.target?.foodId && !(pet.state === 'refuse')) {
-    moveTo(pet, world, food.x, eatY(pet, world, food, rng), { fast: true, foodId: food.id });
+    moveTo(pet, world, food.x, eatY(pet, world, rng), { fast: true, foodId: food.id, land: landingFor(pet, world) });
+  }
+
+  // safety net: something not flying is hanging in the air (e.g. after a resize) -> it drops
+  if ((pet.state === 'idle' || pet.state === 'move') && pet.loco !== 'fly' && pet.y < highestRest(pet, world) - 8) {
+    release(pet, 0, 0);
+    return events;
+  }
+
+  // a flyer that stopped at the surface (an interrupted landing) is down: it walks or swims now
+  if (pet.state === 'idle' && pet.loco === 'fly' && pet.y > groundTop(world)) {
+    const home = homeLoco(pet.kind, world.mode);
+    if (home !== 'fly') {
+      setLoco(pet, world, home);
+      pet.y = highestRest(pet, world); // settle onto the grass or the water
+    } else moveTo(pet, world, pet.x, restY(world, pet.kind, pet.h, 'fly', rng));
   }
 
   if (pet.state === 'idle') {
@@ -238,6 +262,7 @@ export function update(pet, world, dt, { rng = Math.random, sad = false, manual 
   if (dist <= Math.max(step, REACH * (t.foodId ? 1 : 0.2))) {
     pet.x = t.x;
     pet.y = t.y;
+    if (t.land && homeLoco(pet.kind, world.mode) !== 'fly') setLoco(pet, world, homeLoco(pet.kind, world.mode)); // touched down
     if (t.foodId) {
       const f = world.foods.find((x) => x.id === t.foodId);
       if (!f) return goIdle(pet, rng, sad), events;
@@ -282,20 +307,18 @@ function fall(pet, world, dt, rng, events) {
     pet.vy = Math.max(0, pet.vy);
   }
 
-  // Flyers catch themselves after a short tumble (dolphins never fly).
-  if (a.canFly && pet.airTime > 0.35) {
-    setLoco(pet, world, 'fly');
-    pet.vx = pet.vy = 0;
-    return goIdle(pet, rng, false);
-  }
-
   const top = groundTop(world);
   if (world.mode === 'water' && pet.vy > 0 && pet.y >= top + pet.h * 0.5) {
     // into the water
     events.push({ type: 'splash', x: pet.x });
-    setLoco(pet, world, 'swim');
     pet.vx = pet.vy = 0;
     pet.y = Math.min(pet.y, world.height - 4);
+    if (!a.canSwim) {
+      // a parrot or a bee: out of the water and up again
+      setLoco(pet, world, 'fly');
+      return moveTo(pet, world, pet.x + pet.facing * 40, restY(world, pet.kind, pet.h, 'fly', rng));
+    }
+    setLoco(pet, world, 'swim');
     const y = restY(world, pet.kind, pet.h, 'swim', rng);
     return moveTo(pet, world, pet.x + pet.facing * 40, y);
   }
@@ -310,8 +333,17 @@ function fall(pet, world, dt, rng, events) {
       events.push({ type: 'land', x: pet.x });
       pet.vx = pet.vy = 0;
       setLoco(pet, world, homeLoco(pet.kind, world.mode));
-      goIdle(pet, rng, false);
+      return goIdle(pet, rng, false);
     }
+  }
+
+  // Flyers catch themselves after a short tumble (dolphins never fly),
+  // and rise again if they dipped below the surface.
+  if (a.canFly && pet.airTime > 0.35) {
+    setLoco(pet, world, 'fly');
+    pet.vx = pet.vy = 0;
+    if (pet.y > top) return moveTo(pet, world, pet.x, restY(world, pet.kind, pet.h, 'fly', rng));
+    return goIdle(pet, rng, false);
   }
 }
 
@@ -412,8 +444,7 @@ export function commandDown(pet, world, rng = Math.random) {
   if (pet.loco === 'fly') {
     const home = homeLoco(pet.kind, world.mode);
     if (home !== 'fly' && pet.y > top - pet.h - 40) {
-      setLoco(pet, world, home);
-      moveTo(pet, world, pet.x, restY(world, pet.kind, pet.h, home, rng));
+      moveTo(pet, world, pet.x, restY(world, pet.kind, pet.h, home, rng), { land: home });
     } else moveTo(pet, world, pet.x, Math.min(top - 24, pet.y + 60), { fast: true });
     return true;
   }
@@ -444,7 +475,12 @@ export function follow(pet, world, x, y) {
 
 /** After the ground mode changes, drop the pet so it settles in the new mode. */
 export function resettle(pet, world) {
-  if (pet.loco === 'fly' && ANIMALS[pet.kind].canFly) return;
+  if (pet.loco === 'fly' && ANIMALS[pet.kind].canFly) {
+    // keeps flying, but forgets a landing meant for the old ground
+    if (pet.target?.land) Object.assign(pet, { state: 'idle', target: null, timer: 0.5 });
+    if (pet.y > groundTop(world) && !busy(pet)) moveTo(pet, world, pet.x, restY(world, pet.kind, pet.h, 'fly'));
+    return;
+  }
   pet.loco = homeLoco(pet.kind, world.mode);
   release(pet, 0, -200);
 }

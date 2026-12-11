@@ -6,16 +6,21 @@ on:
     tags: ['v*']
   pull_request:
 
+# read-only unless a job asks for more
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - run: npm ci
       - run: npm test
 
+  # Each system builds its own packages and hands them to the release job.
   package:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: test
@@ -23,22 +28,39 @@ jobs:
       matrix:
         os: [macos-latest, windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
-    permissions:
-      contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - run: npm ci
       - run: npm run icon
       - run: npx electron-builder --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false # unsigned builds
-      - uses: softprops/action-gh-release@v2
+      - uses: actions/upload-artifact@v7
         with:
-          draft: true
-          files: |
+          name: packages-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
             dist/*.dmg
             dist/*.zip
             dist/*.exe
             dist/*.AppImage
+
+  # One job makes the draft release, so the three builds never race to create it.
+  release:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: packages-*
+          merge-multiple: true
+          path: packages
+      - uses: softprops/action-gh-release@v3
+        with:
+          draft: true
+          fail_on_unmatched_files: true
+          files: packages/*

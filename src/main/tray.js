@@ -1,6 +1,6 @@
 // Menu bar / system tray icon and its menu.
 import { LANGS } from '../game/i18n.js';
-import { Tray, Menu, nativeImage, app } from 'electron';
+import { Tray, Menu, nativeImage } from 'electron';
 import { ANIMALS, canChangeMode } from '../game/animals.js';
 
 // 16x16 paw print, drawn at 2x for sharp retina menus.
@@ -55,7 +55,7 @@ export function createTray(h) {
     const save = h.getSave();
     const a = ANIMALS[save.active];
     const modeEditable = canChangeMode(save.active);
-    const login = app.getLoginItemSettings().openAtLogin;
+    const login = h.isLogin();
     quickMenu = Menu.buildFromTemplate([
         { label: `${t.names[save.active]}`, enabled: false },
         { label: `🐾 ${t.openMenu}`, click: h.openMenu },
@@ -100,7 +100,7 @@ export function createTray(h) {
           label: t.openAtLogin,
           type: 'checkbox',
           checked: login,
-          click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked }),
+          click: (item) => h.setLogin(item.checked), // also refreshes the menu window
         },
         { label: t.quit, role: 'quit' },
       ]);

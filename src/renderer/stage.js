@@ -143,6 +143,7 @@ function select(kind) {
   save.active = kind;
   world.foods = [];
   world.ball = null;
+  resetGesture(); // whatever was being held is gone
   save.mode = world.mode = modeFor(kind, save.mode);
   pet = P.createPet(kind, world, pet.x);
   barsFor = 3;
@@ -150,7 +151,7 @@ function select(kind) {
 }
 
 // ---- tutorial ---------------------------------------------------------------------
-let menuStepFor = 0; // the last step ends by itself after a few seconds
+let menuStepFor = 6; // the last step ends by itself after a few seconds (also after a restart)
 function tutorial(action) {
   const next = tutorialAdvance(save.tutorial, action);
   if (next === save.tutorial) return;
@@ -254,14 +255,15 @@ addEventListener('pointermove', (e) => {
   mouse.y = e.clientY;
   if (mouse.down && !mouse.dragging && Math.hypot(e.clientX - mouse.down.x, e.clientY - mouse.down.y) > 4) {
     mouse.dragging = true;
-    if (mouse.ball && world.ball) world.ball.held = true;
-    else P.grab(pet);
+    if (!mouse.ball) P.grab(pet);
   }
   if (mouse.dragging) {
-    if (mouse.ball && world.ball) {
-      world.ball.x = Math.max(BALL_R, Math.min(world.width - BALL_R, e.clientX));
-      world.ball.y = Math.max(BALL_R * 2, Math.min(world.height, e.clientY + BALL_R));
-      world.ball.age = 0; // playing with it keeps it around
+    if (mouse.ball) {
+      if (world.ball) {
+        world.ball.x = Math.max(BALL_R, Math.min(world.width - BALL_R, e.clientX));
+        world.ball.y = Math.max(BALL_R * 2, Math.min(world.height, e.clientY + BALL_R));
+        world.ball.age = 0; // playing with it keeps it around
+      }
     } else P.dragTo(pet, world, e.clientX + mouse.offset.x, e.clientY + mouse.offset.y);
     mouse.samples.push({ x: e.clientX, y: e.clientY, t: performance.now() });
     mouse.samples = mouse.samples.filter((s) => performance.now() - s.t < 100);
@@ -284,6 +286,7 @@ addEventListener('pointerdown', (e) => {
     return;
   }
   canvas.setPointerCapture(e.pointerId); // keep getting events while dragging off the strip
+  if (mouse.ball) world.ball.held = true; // in hand from the first press
   mouse.down = { x: e.clientX, y: e.clientY };
   mouse.offset = { x: pet.x - e.clientX, y: pet.y - e.clientY };
   mouse.samples = [{ x: e.clientX, y: e.clientY, t: performance.now() }];
@@ -311,7 +314,9 @@ addEventListener('pointerup', () => {
     if (Math.hypot(v.vx, v.vy) > 400) sfx(EFFECTS.whoosh);
     setNeeds(cheer(needs(), 2));
     tutorial('drag');
-  } else if (mouse.down) {
+  } else if (mouse.down && performance.now() - lastPoke > DOUBLE_CLICK) {
+    // (the second click of a double-click feeds instead, see dblclick)
+    lastPoke = performance.now();
     const sad = isSad(needs());
     P.poke(pet, { sad });
     sfx(VOICES[pet.kind], sad ? SAD_PITCH : 1);
@@ -320,11 +325,30 @@ addEventListener('pointerup', () => {
     barsFor = 3;
     tutorial('click');
   }
+  resetGesture();
+});
+
+const DOUBLE_CLICK = 400; // ms
+let lastPoke = -Infinity;
+
+/** Forget the press / drag in progress. */
+function resetGesture() {
+  if (world.ball) world.ball.held = false;
   mouse.ball = false;
   mouse.down = null;
   mouse.dragging = false;
   updateMouseCapture();
-});
+}
+
+// The OS took the pointer away (a system gesture, the screen locked...): let go of
+// whatever was held, so the strip never stays click-blocking.
+function cancelGesture() {
+  if (!mouse.down) return;
+  if (mouse.dragging && !mouse.ball) P.release(pet, 0, 0);
+  resetGesture();
+}
+addEventListener('pointercancel', cancelGesture);
+canvas.addEventListener('lostpointercapture', cancelGesture);
 
 addEventListener('dblclick', (e) => {
   if (overPet(e.clientX, e.clientY)) feedPet();
@@ -342,6 +366,15 @@ let tearT = 0;
 let chompT = 0;
 
 function tick(now) {
+  try {
+    step(now);
+  } catch (err) {
+    console.error(err); // one bad frame must not freeze the pet for good
+  }
+  requestAnimationFrame(tick);
+}
+
+function step(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   clock += dt;
@@ -412,7 +445,6 @@ function tick(now) {
 
   draw();
   sendHit();
-  requestAnimationFrame(tick);
 }
 
 // ---- drawing ------------------------------------------------------------------------------

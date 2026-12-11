@@ -4,6 +4,8 @@ import { app, BrowserWindow, ipcMain, screen, globalShortcut, shell, net } from 
 import { join } from 'node:path';
 import { writeFileSync } from 'node:fs';
 import { loadSave, writeSave } from './store.js';
+import { isOpenAtLogin, setOpenAtLogin, startedAtLogin } from './login.js';
+import { normalize } from '../game/save.js';
 import { createTray } from './tray.js';
 import { stringsFor } from '../game/i18n.js';
 import { updateFrom } from '../game/version.js';
@@ -19,7 +21,17 @@ let trayCtl = null;
 let strings = null;
 let ignoring = null;
 
-if (!app.requestSingleInstanceLock()) app.quit();
+// A second copy just asks the first one to show its menu (see 'second-instance') and stops here.
+if (!app.requestSingleInstanceLock()) {
+  app.exit(0);
+  process.exit(0);
+}
+
+/** No navigation and no new windows: the app's pages are all it ever shows. */
+function lockDown(win) {
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+}
 
 function stripBounds() {
   const { workArea } = screen.getPrimaryDisplay();
@@ -51,6 +63,7 @@ function createStage() {
     backgroundColor: '#00000000',
     webPreferences: { preload, contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
+  lockDown(stage);
   stage.setAlwaysOnTop(true, 'floating');
   setIgnoreMouse(true);
   stage.loadFile(join(dir, '..', 'renderer', 'stage.html'));
@@ -63,7 +76,7 @@ function createStage() {
   if (process.env.DH_SNAPSHOT) {
     stage.webContents.once('did-finish-load', async () => {
       await new Promise((r) => setTimeout(r, 1500));
-      if (process.env.DH_SNAPSHOT_JS) await stage.webContents.executeJavaScript(process.env.DH_SNAPSHOT_JS);
+      if (process.env.DH_SNAPSHOT_JS && !app.isPackaged) await stage.webContents.executeJavaScript(process.env.DH_SNAPSHOT_JS);
       await new Promise((r) => setTimeout(r, Number(process.env.DH_SNAPSHOT_WAIT || 2500)));
       const target = process.env.DH_SNAPSHOT_MENU ? (openMenu(), await new Promise((r) => setTimeout(r, 1500)), menu) : stage;
       const img = await target.webContents.capturePage();
@@ -87,6 +100,7 @@ function openMenu() {
     backgroundColor: '#f7efd9',
     webPreferences: { preload, contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
+  lockDown(menu);
   menu.setMenuBarVisibility(false);
   menu.loadFile(join(dir, '..', 'renderer', 'menu.html'));
   menu.on('closed', () => (menu = null));
@@ -101,7 +115,13 @@ function fitMenuHeight(h) {
   const max = screen.getDisplayMatching(menu.getBounds()).workAreaSize.height - 40;
   const height = Math.round(Math.max(400, Math.min(max, h)));
   const [w, now] = menu.getContentSize();
-  if (height !== now) menu.setContentSize(w, height);
+  if (height === now) return;
+  menu.setContentSize(w, height);
+  // keep the whole window on screen (Quit and Sound are at the bottom)
+  const area = screen.getDisplayMatching(menu.getBounds()).workArea;
+  const b = menu.getBounds();
+  const y = Math.max(area.y, Math.min(b.y, area.y + area.height - b.height));
+  if (y !== b.y) menu.setPosition(b.x, y);
 }
 
 const menuState = () => ({
@@ -109,7 +129,7 @@ const menuState = () => ({
   strings,
   following,
   controlling,
-  login: app.getLoginItemSettings().openAtLogin,
+  login: isOpenAtLogin(),
   controlShortcut: CONTROL_SHORTCUT,
   update,
 });
@@ -186,21 +206,31 @@ ipcMain.handle('stage:ready', () => ({ save, strings }));
 ipcMain.handle('menu:get', menuState);
 ipcMain.on('stage:open-menu', openMenu);
 ipcMain.on('menu:select', (_e, kind) => stage?.webContents.send('select', kind));
-ipcMain.on('menu:cmd', (_e, { type, value }) => {
+function setLogin(on) {
+  setOpenAtLogin(on);
+  trayCtl?.rebuild();
+  refreshMenu();
+}
+
+ipcMain.on('menu:cmd', (_e, msg) => {
+  if (!msg || typeof msg.type !== 'string') return;
+  const { type, value } = msg;
   if (type === 'follow') return setFollow(!!value);
   if (type === 'control') return setControl(!!value);
-  if (type === 'login') {
-    app.setLoginItemSettings({ openAtLogin: !!value });
-    trayCtl?.rebuild();
-    return refreshMenu();
-  }
+  if (type === 'login') return setLogin(!!value);
   if (type === 'quit') return app.quit();
-  if (type === 'update') return update && shell.openExternal(update.url);
+  if (type === 'update') return update && shell.openExternal(update.url).catch(() => {});
   if (type === 'size') return fitMenuHeight(value);
   command(type, value);
 });
-ipcMain.on('stage:hit', (_e, next) => (hit = next));
-ipcMain.on('stage:save', (_e, next) => {
+const isRect = (r) => r && ['x', 'y', 'w', 'h'].every((k) => Number.isFinite(r[k]));
+ipcMain.on('stage:hit', (_e, next) => {
+  if (!next || !Array.isArray(next.rects)) return;
+  hit = { rects: next.rects.filter(isRect), hold: next.hold === true };
+});
+ipcMain.on('stage:save', (_e, raw) => {
+  if (!raw || typeof raw !== 'object') return;
+  const next = normalize(raw); // whatever the page sends, only a valid save is kept
   const menuChanged = next.active !== save.active || next.mode !== save.mode || next.lang !== save.lang;
   const langChanged = next.lang !== save.lang;
   save = next;
@@ -229,12 +259,14 @@ app.whenReady().then(() => {
     isControlling: () => controlling,
     setControl,
     controlShortcut: CONTROL_SHORTCUT,
+    isLogin: isOpenAtLogin,
+    setLogin,
   });
   globalShortcut.register(CONTROL_SHORTCUT, () => setControl(!controlling));
   if (save.follow) setFollow(true);
   // Show the menu on every manual launch (not when started at login), so the
   // user always finds where to pick, feed and steer the pet.
-  if (!app.getLoginItemSettings().wasOpenedAtLogin) openMenu();
+  if (!startedAtLogin()) openMenu();
 
   checkForUpdate();
   setInterval(checkForUpdate, 6 * 60 * 60 * 1000); // and every six hours

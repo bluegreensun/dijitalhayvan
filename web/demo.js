@@ -114,7 +114,7 @@ let strings = stringsFor(langOf(save));
 const pageText = () => PAGE[String(langOf(save)).toLowerCase().slice(0, 2)] || PAGE.en;
 
 // ---- the "main process" the frames talk to (see web/bridge.js) --------------------
-let following = false;
+let following = !!save.follow; // like the app: "follow the mouse" stays on after a reload
 let controlling = false;
 const listeners = { stage: {}, menu: {} };
 const frames = { stage: null, menu: null };
