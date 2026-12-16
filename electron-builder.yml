@@ -14,8 +14,8 @@ mac:
     - target: zip
       arch: [universal]
   icon: build/icon.png
-  extendInfo:
-    LSUIElement: true # menu bar app, no Dock icon
+  # No LSUIElement: the app starts as a normal app so its strip window lands on a
+  # desktop Space, not over a full-screen app; main.js hides the Dock icon after.
 win:
   target: [nsis, portable]
   icon: build/icon.png

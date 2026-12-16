@@ -9,6 +9,7 @@ import { normalize } from '../game/save.js';
 import { createTray } from './tray.js';
 import { stringsFor } from '../game/i18n.js';
 import { updateFrom } from '../game/version.js';
+import { tutorialStep } from '../game/tutorial.js';
 
 const STRIP_HEIGHT = 220; // room above the ground for flying
 const dir = import.meta.dirname;
@@ -49,9 +50,19 @@ function setIgnoreMouse(ignore) {
   stage.setIgnoreMouseEvents(ignore, { forward: true });
 }
 
-function createStage() {
+/**
+ * The strip lives on one normal desktop, never over a full-screen app.
+ * macOS puts a new window on the Space that is active when it first shows.
+ * An app without a Dock icon (LSUIElement / dock.hide) may put it on a
+ * full-screen Space, on top of that app's text. A normal app may not: its
+ * window goes to a desktop Space. So the strip is shown while the app is
+ * still a normal app, and the Dock icon is hidden only after that. `onShown`
+ * runs once the strip is on screen.
+ */
+function createStage(onShown = () => {}) {
   stage = new BrowserWindow({
     ...stripBounds(),
+    show: false,
     transparent: true,
     frame: false,
     resizable: false,
@@ -67,6 +78,11 @@ function createStage() {
   stage.setAlwaysOnTop(true, 'floating');
   setIgnoreMouse(true);
   stage.loadFile(join(dir, '..', 'renderer', 'stage.html'));
+  stage.once('ready-to-show', () => {
+    stage.showInactive();
+    if (process.platform === 'darwin') app.dock?.hide(); // menu bar only from now on
+    onShown();
+  });
   stage.on('closed', () => (stage = null));
   if (process.env.DH_DEBUG) {
     stage.webContents.on('console-message', (e) => console.log('[stage]', e.message));
@@ -245,10 +261,14 @@ ipcMain.on('stage:save', (_e, raw) => {
 });
 
 app.whenReady().then(() => {
-  if (process.platform === 'darwin') app.dock?.hide(); // lives in the menu bar only
   save = loadSave();
   strings = stringsOf(save);
-  createStage();
+  // Open the menu by itself only on the first run (tutorial not finished), so
+  // new players find it; afterwards only the tray, the Menu button or a
+  // right-click opens it. Also stops it popping up at every login on macOS,
+  // where "started at login" cannot always be told apart.
+  const firstRun = tutorialStep(save.tutorial) !== null;
+  createStage(() => firstRun && !startedAtLogin() && openMenu());
   trayCtl = createTray({
     command,
     openMenu,
@@ -264,9 +284,6 @@ app.whenReady().then(() => {
   });
   globalShortcut.register(CONTROL_SHORTCUT, () => setControl(!controlling));
   if (save.follow) setFollow(true);
-  // Show the menu on every manual launch (not when started at login), so the
-  // user always finds where to pick, feed and steer the pet.
-  if (!startedAtLogin()) openMenu();
 
   checkForUpdate();
   setInterval(checkForUpdate, 6 * 60 * 60 * 1000); // and every six hours

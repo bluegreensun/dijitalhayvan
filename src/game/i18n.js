@@ -23,7 +23,7 @@ export const STRINGS = {
     controlHint: '← → yürü · ↑ zıpla · ↓ in · Esc çık',
     language: 'Dil',
     system: 'Sistem',
-    showTutorial: 'Tutorial\'ı göster',
+    showTutorial: 'Rehberi göster',
     tutorial: {
       click: 'Merhaba! Bana tıkla.',
       drag: 'Beni tut, sürükle ve fırlat!',

@@ -275,7 +275,8 @@ addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   if (save.sound) unlockAudio();
   if (overSkip(e.clientX, e.clientY)) return tutorial('skip');
-  if (overMenuButton(e.clientX, e.clientY)) return api.send('stage:open-menu');
+  menuPress = overMenuButton(e.clientX, e.clientY);
+  if (menuPress) return; // opens on release, so a stray press never pops the menu up
   mouse.ball = !overPet(e.clientX, e.clientY) && overBall(e.clientX, e.clientY);
   if (!overPet(e.clientX, e.clientY) && !mouse.ball) {
     if (overGround(e.clientX, e.clientY)) {
@@ -292,7 +293,13 @@ addEventListener('pointerdown', (e) => {
   mouse.samples = [{ x: e.clientX, y: e.clientY, t: performance.now() }];
 });
 
-addEventListener('pointerup', () => {
+let menuPress = false; // a press that started on the Menu button
+addEventListener('pointerup', (e) => {
+  if (menuPress) {
+    menuPress = false;
+    if (overMenuButton(e.clientX, e.clientY)) api.send('stage:open-menu');
+    return;
+  }
   const s = mouse.samples;
   const fling = () => {
     const a = s[0];
@@ -604,7 +611,7 @@ function drawBubble(text, closable) {
   const w = Math.ceil(ctx.measureText(text).width) + pad * 2 + close;
   const h = 26;
   const x = Math.round(Math.max(4, Math.min(world.width - w - 4, pet.x - w / 2)));
-  let y = Math.round(pet.y - pet.h - h - 30);
+  let y = Math.round(pet.y - pet.h - h - 38); // room for the heart / ? icon over the pet
   if (y < 4) y = Math.round(Math.min(groundTop(world) - h - 4, pet.y + 8));
   ctx.fillStyle = '#2a2320';
   ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
@@ -631,10 +638,13 @@ function drawBubble(text, closable) {
   return { x: x + w - close - 6, y, w: close + 6, h };
 }
 
+/** A speech bubble (tutorial, keyboard hint, bond level) shows instead of the bars. */
+const speaking = () => !!tutorialStep(save.tutorial) || hintFor > 0 || levelUpFor > 0;
+const barsVisible = () => overPet(mouse.x, mouse.y) || barsFor > 0 || needs().hunger < 30;
+
 function drawBars() {
   const n = needs();
-  const hovering = overPet(mouse.x, mouse.y);
-  if (!(hovering || barsFor > 0 || n.hunger < 30)) return;
+  if (!barsVisible()) return;
   const w = 44;
   const x = Math.round(pet.x - w / 2);
   let y = Math.round(pet.y - pet.h - 22);
@@ -666,7 +676,12 @@ function draw() {
 
   drawWaterFront();
 
-  if (pet.bubble) drawSprite(ctx, ITEMS[pet.bubble.kind], { x: pet.x, y: pet.y - pet.h - 6, scale: 3 });
+  if (pet.bubble) {
+    // above the need bars when they show, so the two never overlap
+    const barsAbove = !speaking() && barsVisible() && pet.y - pet.h - 22 >= 2;
+    const lift = barsAbove ? 26 : 6;
+    drawSprite(ctx, ITEMS[pet.bubble.kind], { x: pet.x, y: pet.y - pet.h - lift, scale: 3 });
+  }
 
   for (const p of particles) {
     const alpha = Math.max(0, 1 - p.age / p.life);
