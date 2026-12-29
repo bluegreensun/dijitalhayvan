@@ -6,14 +6,15 @@
 // rectangles around doves standing on the grass take the mouse.
 import { TREES, FLOWERS, PROPS, DOVES, BOATS, FLAG_FRAMES, LEAVES, butterfly, TATREEZ } from '../game/sprites/garden.js';
 import { layoutGarden, variantFor, createDove, updateDove, doveFrame, scareDove, dayLight, accessoryPlacement } from '../game/garden.js';
+import { PLANTS, KITE, KITE_BOWS } from '../game/sprites/sky.js';
 import { framePixels } from '../game/sprite.js';
 import { drawSprite, spriteCanvas } from './pixels.js';
 
 export const PROP_SCALE = 3; // same pixel size as the pets and the food
 const BOAT_SCALE = 2; // far out at sea, so a little smaller
 
-const SPRITE = { ...TREES, ...FLOWERS, ...PROPS, ...BOATS };
-const isTree = (name) => name in TREES;
+const SPRITE = { ...TREES, ...FLOWERS, ...PROPS, ...BOATS, ...PLANTS };
+const isTree = (name) => name in TREES || name in PLANTS;
 const isFlower = (name) => name in FLOWERS;
 
 // ---- colours of the ground in this theme ---------------------------------------------
@@ -81,7 +82,7 @@ function drawRim(ctx, sprite, { x, y, scale, frame = 'base', flip = false, color
 
 /**
  * The garden. `get()` returns what it needs each frame:
- * { save, world, groundTop, season, night, now: Date, menuRight }.
+ * { save, world, groundTop, season, night, now: Date, menuRight, grown }.
  */
 export function createGarden(ctx, get) {
   let layout = [];
@@ -102,20 +103,21 @@ export function createGarden(ctx, get) {
   const moving = () => opts().ambient && !reducedMotion?.matches;
 
   function relayout() {
-    const { save, world, now, menuRight } = get();
+    const { save, world, now, menuRight, grown } = get();
     const o = opts();
     const variant = variantFor(now);
-    const key = [world.width, world.mode, variant, o.flag, o.decor, menuRight].join('|');
+    const key = [world.width, world.mode, variant, o.flag, o.decor, menuRight, grown].join('|');
     if (key === layoutKey) return;
     layoutKey = key;
-    layout = layoutGarden({ width: world.width, mode: world.mode, variant, flag: o.flag, decor: o.decor, left: menuRight + 8, scale: PROP_SCALE });
+    layout = layoutGarden({ width: world.width, mode: world.mode, variant, flag: o.flag, decor: o.decor, left: menuRight + 8, scale: PROP_SCALE, grown });
     butterflies.length = 0;
     void save;
   }
 
   // ---- update ----------------------------------------------------------------------------
-  function update(dt, { pet, joyful }) {
-    clock += dt;
+  /** calm: the player is focusing, so nobody new comes to visit until the break. */
+  function update(dt, { pet, joyful, calm = false }) {
+    clock += calm ? dt * 0.4 : dt; // the wind drops too
     relayout();
     const { world, groundTop, night, season, now } = get();
     const light = dayLight(now);
@@ -124,7 +126,7 @@ export function createGarden(ctx, get) {
     if (!asleep) restedThisSleep = false;
 
     // doves: visitors land near the pet, others just fly across; none at night
-    if (moving() && grass && night < 0.5) {
+    if (moving() && grass && night < 0.5 && !calm) {
       if ((nextVisit -= dt) <= 0) {
         nextVisit = rand(70, 180);
         if (!doves.some((d) => d.state !== 'pass')) doves.push(createDove(world, { petX: pet.x }));
@@ -149,7 +151,7 @@ export function createGarden(ctx, get) {
     }
 
     // butterflies in the morning and afternoon, around the flowers; a happy pet draws one over
-    const wantFlies = moving() && grass && night < 0.2 && light.phase !== 'sunset' && season !== 'winter' && opts().decor ? (world.width > 1200 ? 2 : 1) : 0;
+    const wantFlies = !calm && moving() && grass && night < 0.2 && light.phase !== 'sunset' && season !== 'winter' && opts().decor ? (world.width > 1200 ? 2 : 1) : 0;
     while (butterflies.length < wantFlies) {
       const homes = layout.filter((p) => isFlower(p.sprite));
       const home = homes[Math.floor(Math.random() * homes.length)] || { x: world.width / 2 };
@@ -166,7 +168,7 @@ export function createGarden(ctx, get) {
     });
 
     // now and then an olive leaf lets go
-    if (moving() && grass && (leafT -= dt) <= 0) {
+    if (moving() && !calm && grass && (leafT -= dt) <= 0) {
       leafT = rand(5, 11);
       const tree = layout.find((p) => isTree(p.sprite));
       if (tree) dropLeaves(tree, 1);
@@ -184,8 +186,8 @@ export function createGarden(ctx, get) {
 
   function dropLeaves(tree, n) {
     const { groundTop } = get();
-    const h = TREES[tree.sprite].base.length * PROP_SCALE;
-    const w = TREES[tree.sprite].base[0].length * PROP_SCALE;
+    const h = SPRITE[tree.sprite].base.length * PROP_SCALE;
+    const w = SPRITE[tree.sprite].base[0].length * PROP_SCALE;
     for (let i = 0; i < n; i++) {
       bits.push({
         sprite: Math.random() < 0.5 ? LEAVES.a : LEAVES.b,
@@ -252,10 +254,35 @@ export function createGarden(ctx, get) {
     drawSprite(ctx, sprite, { x: p.x, y: groundTop + (isFlower(p.sprite) ? 2 : 3), scale: PROP_SCALE, frame, flip: !!p.flip, ...extra });
   }
 
+  /** The kite from the 12th block on, over the olive or tied to a boat; its string fades towards you. */
+  function drawKite() {
+    const { world, groundTop, grown } = get();
+    if (!grown?.includes('kite')) return;
+    const post = layout.find((p) => (world.mode === 'water' ? p.layer === 'sea' : p.own));
+    const t = moving() ? clock : 0;
+    const fromX = Math.round(post?.x ?? world.width * 0.3);
+    const x = Math.round(Math.min(world.width - 60, fromX + 92 + Math.sin(t * 0.35) * 10));
+    const y = Math.round(groundTop - 104 + Math.sin(t * 0.6) * 5); // bottom of the kite
+    const fromY = groundTop - 14;
+    ctx.fillStyle = 'rgba(90, 74, 58, 0.7)';
+    for (let i = 0; i <= 40; i++) {
+      const k = i / 40; // a slack string
+      ctx.fillRect(Math.round(fromX + (x - fromX) * k), Math.round(fromY + (y - 24 - fromY) * k + Math.sin(k * Math.PI) * 12), 2, 2);
+    }
+    for (let i = 1; i <= 9; i++) {
+      const sway = Math.round(Math.sin(t * 1.6 - i * 0.55) * Math.min(6, i));
+      ctx.fillStyle = '#8a6a4a';
+      ctx.fillRect(x + sway - 1, y + i * 4 - 4, 2, 4);
+      if (i % 3 === 0) drawSprite(ctx, KITE_BOWS[(i / 3) % 2], { x: x + sway, y: y + i * 4 + 2, scale: 2 });
+    }
+    drawSprite(ctx, KITE, { x, y, scale: 3 });
+  }
+
   /** Behind the pet: the sea (boats, sea floor) or the garden (trees, flag, flowers, things on the grass). */
   function drawBack() {
     const { world, groundTop, night, now } = get();
     relayout();
+    drawKite();
     if (world.mode === 'water') {
       // a sandy sea floor with shells, under the water tint
       ctx.fillStyle = GAZA_WATER.sand;
@@ -278,7 +305,7 @@ export function createGarden(ctx, get) {
       }
       // at night doves sleep in the olive tree
       if (night > 0.6) {
-        const tree = layout.find((p) => isTree(p.sprite));
+        const tree = layout.find((p) => p.sprite in TREES && !p.own);
         if (tree) {
           const t = TREES[tree.sprite];
           const top = groundTop + 3 - t.base.length * PROP_SCALE;

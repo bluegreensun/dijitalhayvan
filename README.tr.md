@@ -44,6 +44,19 @@ Doğal ve detaylı piksel tarzında, birbirine orantılı on üç hayvan var, ek
 
 İlk açılışta kısa bir tutorial çıkar (geçmek için ×). Hayvan ve ince zemin şeridi dışındaki her yer tıklamaları alttaki pencerelere geçirir.
 
+## Birlikte çalış
+
+Hayvanın sen çalışırken yanında durur. Menü → **Birlikte çalış**:
+
+- 25 ya da 50 dakika **odaklan**; görev seçmek isteğe bağlı. Hayvan sakinleşir, süre ilerledikçe gökyüzünden bir bulut geçer, Menü düğmesinde ince bir ilerleme çizgisi görünür. İstediğin an duraklat, devam et ya da erken bitir. Sonunda istersen 5 ya da 10 dakika mola ver; yeni oturumu hep sen başlatırsın.
+- **Ödüller**: tamamlanan her 25 dakika **25 Mil ve 1 yıldız** getirir. En az bir blok ayırdığın görevi bitirince günde bir kez 10 Mil gelir. Hiçbir şey geri alınmaz; mola, boş bekleme ve besleme kazandırmaz.
+- **Ne sayılır**: yalnızca uygulama açıkken geçen süre. Uygulamayı kapatırsan ya da bilgisayar uyursa oturum duraklatılmış olarak bekler. Uygulama klavyene, pencerelerine ya da ekranına bakmaz; görevlerin kendi kayıt dosyanda kalır.
+- **Mağaza**: şapka, gözlükler, yasemin kolye, papyon, ikinci bir kefiye ve iki küçük ev. Mil satın alınamaz, gerçek para karşılığı yoktur. Bütün hayvanlar ve eskiden ücretsiz olan her şey ücretsiz kalır.
+- **Albüm**: ayların, yıldızların ve dört takımyıldızı (5, 10, 20 ve 40 yıldız). Gece masaüstünde hangisinin parlayacağını sen seçersin.
+- **Umut Bahçesi** toplam odak sürenle büyür (1, 3, 5, 10 ve 20 saat): fidan zeytin ağacına döner, gelincikler ve yaseminler açar, bir uçurtma havalanır. Gazze temasında görünür, hiç solmaz.
+
+Tarayıcı demosunda kayıt o tarayıcıda durur, bu yüzden tek sekmede kullan. Bilgisayarın uyuduğu orada zamandaki boşluktan (90 saniyeden uzun) anlaşılır.
+
 ## Tema: Gazze — Umut Bahçesi
 
 Filistin'in doğasını, kültürünü ve umudu kutlayan isteğe bağlı bir tema (menü → **Tema**): zeytin ağaçları, gelincikler ve yasemin, karpuz, küçük bir Filistin bayrağı, taşlar, deniz kabukları ve toprak testiler, bazen hayvanının yanına konan beyaz güvercinler ve kelebekler. Gerçek saati izler: taze sabah ışığı, canlı öğleden sonralar, altın gün batımı, ateşböcekli ve güvercinlerin zeytin ağacında uyuduğu ay ışıklı geceler. Su hayvanları için uzakta balıkçı tekneleri olan bir kıyı. Yerleşim her gün değişir ve ekran genişliğine uyar.

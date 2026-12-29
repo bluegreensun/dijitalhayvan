@@ -204,7 +204,7 @@ function onKey(e) {
     return setControl(!controlling);
   }
   if (e.key === 'Escape' && $('menu').classList.contains('open') && !controlling) return closeMenu();
-  if (!controlling) return;
+  if (!controlling || e.target?.matches?.('input, select')) return; // typing, not steering
   if (e.key === 'Escape') return e.preventDefault(), setControl(false);
   if (KEYS[e.key]) e.preventDefault(), emit('stage', 'key', KEYS[e.key]);
 }

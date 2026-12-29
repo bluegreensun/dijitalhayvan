@@ -126,6 +126,21 @@ function decide(pet, world, rng, sad, joyful, night = 0) {
   goIdle(pet, rng, sad);
 }
 
+/** While you focus: mostly resting, now and then a few slow steps. No games, no jumps, no taking off. */
+function decideCalm(pet, world, rng) {
+  const home = homeLoco(pet.kind, world.mode);
+  const r = rng();
+  if (pet.loco === 'fly' && home !== 'fly') return moveTo(pet, world, pet.x + 40 * pet.facing, restY(world, pet.kind, pet.h, home, rng), { land: home });
+  if (pet.loco !== 'fly' && r < 0.45) {
+    pet.state = 'sleep';
+    pet.timer = 30 + rng() * 40;
+    return;
+  }
+  if (r < 0.6) return moveTo(pet, world, pet.x + (rng() - 0.5) * 160, pet.loco === 'walk' ? restY(world, pet.kind, pet.h, 'walk', rng) : pet.y);
+  goIdle(pet, rng, false);
+  pet.timer = 8 + rng() * 10;
+}
+
 function chaseBall(pet, world, rng) {
   const b = world.ball;
   moveTo(pet, world, b.x, eatY(pet, world, rng), { fast: true, land: landingFor(pet, world) });
@@ -173,8 +188,9 @@ function eatY(pet, world, rng) {
  * Advance the pet by dt seconds. Returns a list of events for the renderer:
  * { type: 'ate', food } | { type: 'splash', x } | { type: 'land', x }
  * manual = true stops the pet from deciding to wander (keyboard control).
+ * calm = true: the player is focusing, see decideCalm.
  */
-export function update(pet, world, dt, { rng = Math.random, sad = false, manual = false, joyful = false, night = 0 } = {}) {
+export function update(pet, world, dt, { rng = Math.random, sad = false, manual = false, joyful = false, night = 0, calm = false } = {}) {
   const events = [];
   pet.treats = Math.max(0, pet.treats - dt / TREAT_FORGET);
   if (pet.bubble && (pet.bubble.t -= dt) <= 0) pet.bubble = null;
@@ -235,7 +251,7 @@ export function update(pet, world, dt, { rng = Math.random, sad = false, manual 
 
   if (pet.state === 'idle') {
     // manual: the player is steering (keyboard), so no wandering off
-    if ((pet.timer -= dt) <= 0) manual ? goIdle(pet, rng, sad) : decide(pet, world, rng, sad, joyful, night);
+    if ((pet.timer -= dt) <= 0) manual ? goIdle(pet, rng, sad) : calm && !world.ball ? decideCalm(pet, world, rng) : decide(pet, world, rng, sad, joyful, night);
     return events;
   }
 

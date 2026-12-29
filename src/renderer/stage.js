@@ -13,6 +13,10 @@ import { play, unlockAudio } from './sound.js';
 import { nightness, seasonOf } from '../game/sky.js';
 import { createGarden, drawAccessory, drawTatreezBand, GAZA_GRASS, GAZA_WATER, GAZA_FALLING } from './garden.js';
 import { accessoryAllowed } from '../game/garden.js';
+import * as F from '../game/focus.js';
+import { grown, nextGrowth, SHAPES, starsNeeded } from '../game/heavens.js';
+import { createSky } from './sky.js';
+import { STAR } from '../game/sprites/sky.js';
 
 const SCALE = 4; // ground, particles and items
 const PET_SCALE = 3; // animals without a `scale` of their own (see sprites/animals.js)
@@ -65,11 +69,78 @@ function growBond(next) {
   if (after <= before) return;
   levelShown = after;
   levelUpFor = 4;
+  if (calm()) return saveNow();
   if (gaza() && world.mode === 'grass') garden.bloom(pet.x + pet.facing * -40);
   for (let i = 0; i < 5; i++) spawn({ item: 'heart', x: pet.x + rand(-30, 30), y: pet.y - pet.h - rand(0, 20), vy: rand(-60, -30), life: 1.6, scale: 3 });
   saveNow();
 }
 const care = (kind) => growBond(addCare(needs(), kind, today()));
+
+// ---- working together (rules in focus.js) ------------------------------------------
+const stopwatch = F.createStopwatch();
+const calm = () => F.isFocusing(save.work); // the pet rests and nothing asks for attention
+/** Counted again only when the record changes, not on every frame. */
+let facts = {};
+function workFacts() {
+  if (facts.of !== save.work) {
+    const minutes = F.focusMinutes(save.work);
+    facts = { of: save.work, stars: F.stars(save.work), grown: grown(minutes), owned: save.work.bought.map((b) => b.item) };
+  }
+  return facts;
+}
+const notices = []; // quiet speech bubbles, one after the other
+let noticeFor = 0;
+function notice(text) {
+  notices.push(text);
+  if (notices.length === 1) noticeFor = 9;
+}
+
+/** Look at the clock: add the time that really went by, or pause after a sleep. */
+function beat() {
+  const { ms, gap } = stopwatch(Date.now(), performance.now());
+  if (!save.work.session?.running) return;
+  if (gap) return void ((save.work = F.pause(save.work, true)), saveNow());
+  const { work, events } = F.advance(save.work, ms);
+  save.work = work;
+  if (!events.length) return;
+  const t = strings.work;
+  if (events.some((e) => e.type === 'rest-over')) notice(t.restOver);
+  if (events.some((e) => e.type === 'done')) {
+    const { minutes, blocks } = work.last;
+    notice(`${t.focused.replace('{n}', minutes)} ${gainText(blocks)}`);
+    celebrate(work.last.blocks);
+    sky.rise(pet.x, pet.y - pet.h);
+  }
+  saveNow();
+}
+// always numbers, in every language
+const gainText = (blocks) => strings.work.gain.replace('{n}', blocks * F.BLOCK_MIL).replace('{v}', blocks);
+
+/** Shapes and garden news from this session, told only now that it is over. */
+function celebrate(blocks) {
+  const t = strings.work;
+  const now = workFacts();
+  const was = now.stars - blocks;
+  for (const name of SHAPES) if (was < starsNeeded(name) && now.stars >= starsNeeded(name)) notice(t.shapeDone.replace('{n}', t.shapes[name]));
+  if (!gaza()) return;
+  const old = nextGrowth(was * F.BLOCK_MIN);
+  if (old && now.grown.includes(old)) notice(`${t.gardenTitle}: ${t.growth[old]}`);
+}
+setInterval(beat, 1000);
+
+function workAction(type, value) {
+  beat(); // time up to this moment belongs to the old state
+  const before = save.work;
+  save.work = F.workCommand(before, type, value);
+  if (save.work === before) return;
+  if (type === 'focus') {
+    if (value.do === 'start') notices.length = 0;
+    if (value.do === 'stop' && save.work.last) {
+      celebrate(save.work.last.blocks);
+      sky.rise(pet.x, pet.y - pet.h);
+    }
+  }
+}
 
 // ---- night and seasons, from the real clock and calendar ------------------------------
 let fakeTime = null; // dev: __dh.setTime('2026-01-10T22:00') to look at a winter night
@@ -81,8 +152,15 @@ setInterval(() => ((night = nightness(now())), (season = seasonOf(now()))), 1000
 // ---- the Gaza theme's garden (see garden.js) ---------------------------------------
 const garden = createGarden(ctx, () => ({
   save, world, groundTop: groundTop(world), season, night, now: now(),
-  menuRight: menuRect ? menuRect.x + menuRect.w : 110,
+  menuRight: menuRect ? menuRect.x + menuRect.w : 110, grown: workFacts().grown,
 }));
+const sky = createSky(ctx, () => {
+  const { session, home, sky: picked } = save.work;
+  return {
+    world, groundTop: groundTop(world), night, now: now(), stars: workFacts().stars, picked, home, calm: calm(),
+    focus: session?.kind === 'focus' ? session.ms / (session.minutes * 60000) : null,
+  };
+});
 
 // Grass colours by season: top edge, body, dark tufts and little dots (flowers, leaves).
 const GRASS = {
@@ -105,7 +183,7 @@ let fallT = 0;
 function updateFalling(dt) {
   const f = gaza() ? GAZA_FALLING[season] : FALLING[season];
   if (!f || (fallT -= dt) > 0) return;
-  fallT = f.every;
+  fallT = calm() ? f.every * 4 : f.every;
   const vy = rand(...f.vy);
   const top = groundTop(world);
   spawn({
@@ -197,6 +275,8 @@ api.on('strings', (s) => (strings = s));
 
 api.on('select', select);
 api.on('cmd', ({ type, value }) => {
+  if (type === 'beat') return beat(); // from the app, because a hidden page's own timers run late
+  if (['focus', 'task', 'shop', 'sky'].includes(type)) return workAction(type, value), saveNow();
   barsFor = 2;
   if (type === 'feed') feedPet(value || 'favorite');
   if (type === 'ball') throwBall();
@@ -219,7 +299,7 @@ api.on('cmd', ({ type, value }) => {
   if (type === 'accessory') {
     save.accessories = { ...save.accessories };
     if (!value || value === 'none') delete save.accessories[save.active];
-    else if (accessoryAllowed(value, bondLevel(needs().bond))) save.accessories[save.active] = value;
+    else if (accessoryAllowed(value, bondLevel(needs().bond), workFacts().owned)) save.accessories[save.active] = value;
   }
   saveNow();
 });
@@ -416,12 +496,12 @@ function step(now) {
   const sad = isSad(needs());
   const joyful = needs().happiness > 80 && needs().hunger > 50;
   growBond(addBondTime(needs(), dt, sad));
-  levelUpFor = Math.max(0, levelUpFor - dt);
+  if (!calm()) levelUpFor = Math.max(0, levelUpFor - dt); // while focusing it waits for the break
 
   hintFor = Math.max(0, hintFor - dt);
-  if (tutorialStep(save.tutorial) === 'menu' && (menuStepFor -= dt) <= 0) tutorial('menu');
+  if (tutorialStep(save.tutorial) === 'menu' && !calm() && (menuStepFor -= dt) <= 0) tutorial('menu');
 
-  if (following && cursor && cursor.x >= 0 && cursor.x <= world.width) {
+  if (following && !calm() && cursor && cursor.x >= 0 && cursor.x <= world.width) {
     P.follow(pet, world, cursor.x, cursor.y);
     if (Math.abs(pet.x - cursor.x) < pet.w / 2) setNeeds(cheer(needs(), dt * 2)); // playing
   }
@@ -429,8 +509,10 @@ function step(now) {
   updateFoods(world, dt);
   updateBall(world, dt);
   updateFalling(dt);
-  if (gaza()) garden.update(dt, { pet, joyful });
-  for (const ev of P.update(pet, world, dt, { sad, manual: controlling, joyful, night })) {
+  if (gaza()) garden.update(dt, { pet, joyful, calm: calm() });
+  sky.update(dt);
+  if (notices.length && !calm() && (noticeFor -= dt) <= 0) notices.shift(), (noticeFor = 7);
+  for (const ev of P.update(pet, world, dt, { sad, manual: controlling, joyful, night, calm: calm() })) {
     if (ev.type === 'ate') {
       tutorial('feed');
       setNeeds(feed(needs(), ev.food.type));
@@ -464,10 +546,10 @@ function step(now) {
   } else chompT = 0;
 
   if (pet.state === 'sleep' && (zzzT -= dt) <= 0) {
-    zzzT = 1.2;
+    zzzT = calm() ? 6 : 1.2;
     floatItem('zzz', pet.x + pet.facing * pet.w * 0.3, pet.y - pet.h, 2, 1.6);
   }
-  if (sad && pet.state !== 'sleep' && (tearT -= dt) <= 0) {
+  if (sad && !calm() && pet.state !== 'sleep' && (tearT -= dt) <= 0) {
     tearT = 3;
     spawn({ item: 'tear', x: pet.x + pet.facing * pet.w * 0.3, y: pet.y - pet.h * 0.6, vy: 40, life: 0.8, scale: 2 });
   }
@@ -536,7 +618,7 @@ function drawNight() {
   ctx.restore();
   if (season === 'winter') return; // no fireflies in the snow
   const top = groundTop(world);
-  const count = Math.round((world.width / 90) * night);
+  const count = Math.round((world.width / (calm() ? 300 : 90)) * night);
   for (let i = 0; i < count; i++) {
     const glow = (Math.sin(clock * (1.3 + (hash(i) % 7) / 5) + i) + 1) / 2;
     if (glow < 0.35) continue;
@@ -604,7 +686,7 @@ function detailedFrame(sprite, flip) {
   if (pet.state !== 'idle') return pose('base');
   if (pet.happy > 0) return pose('happy', -Math.round(Math.abs(Math.sin(pet.happy * Math.PI * 2.5)) * 5) * px);
   const round = animLength(sprite, 'idle');
-  const t = (clock - idleFrom - 1) % (IDLE_REST + round);
+  const t = (clock - idleFrom - 1) % ((calm() ? IDLE_REST * 3 : IDLE_REST) + round);
   // only when there is time to finish it, so the head never jumps back up
   if (t >= 0 && t < round && t + pet.timer >= round) return pose(animFrame(sprite, 'idle', t));
   return pose(clock % 3.7 < 0.14 ? 'blink' : 'base');
@@ -675,6 +757,14 @@ function drawMenuButton() {
   ctx.textBaseline = 'middle';
   ctx.fillText(label, x + 8, y + h / 2 + 1);
   if (gaza()) drawTatreezBand(ctx, x, y + h - 5, w, 1); // a thin line of cross-stitch
+  const { session, last: summary } = save.work;
+  if (session) {
+    // how far along, without words or a ticking number
+    ctx.fillStyle = '#d8cdb4';
+    ctx.fillRect(x, y + h - 3, w, 3);
+    ctx.fillStyle = session.kind === 'rest' ? '#6fae5c' : session.running ? '#e0a93b' : '#9a8f80';
+    ctx.fillRect(x, y + h - 3, Math.round((w * session.ms) / (session.minutes * 60000)), 3);
+  } else if (summary) drawSprite(ctx, STAR, { x: x + w, y: y + 5, scale: 2 }); // a summary is waiting inside
   menuRect = { x: x - 2, y: y - 2, w: w + 7, h: h + 7 };
 }
 
@@ -714,9 +804,9 @@ function drawBubble(text, closable) {
   return { x: x + w - close - 6, y, w: close + 6, h };
 }
 
-/** A speech bubble (tutorial, keyboard hint, bond level) shows instead of the bars. */
-const speaking = () => !!tutorialStep(save.tutorial) || hintFor > 0 || levelUpFor > 0;
-const barsVisible = () => overPet(mouse.x, mouse.y) || barsFor > 0 || needs().hunger < 30;
+/** A speech bubble (news, tutorial, keyboard hint, bond level) shows instead of the bars. While focusing only the hint may. */
+const speaking = () => hintFor > 0 || (!calm() && (notices.length > 0 || !!tutorialStep(save.tutorial) || levelUpFor > 0));
+const barsVisible = () => overPet(mouse.x, mouse.y) || (!calm() && (barsFor > 0 || needs().hunger < 30));
 
 function drawBars() {
   const n = needs();
@@ -739,7 +829,9 @@ function drawBars() {
 
 function draw() {
   ctx.clearRect(0, 0, world.width, world.height);
+  sky.drawBack();
   drawGround();
+  sky.drawHome();
   if (gaza()) garden.drawBack();
 
   for (const f of world.foods) drawSprite(ctx, ITEMS[f.kind], { x: f.x, y: f.y, scale: 3 });
@@ -752,7 +844,7 @@ function draw() {
   const shake = wriggle ? Math.round(Math.sin(clock * 40) * 1.5) * PET_SCALE : 0;
   drawSprite(ctx, f.sprite, { x: pet.x + shake, y: pet.y + f.bob, scale: petScale, frame: f.frame, flip: f.flip, legless: f.legless });
   const accessory = save.accessories?.[pet.kind];
-  if (accessory && accessoryAllowed(accessory, bondLevel(needs().bond))) {
+  if (accessory && accessoryAllowed(accessory, bondLevel(needs().bond), workFacts().owned)) {
     drawAccessory(ctx, pet.kind, accessory, { ...f, x: pet.x + shake, y: pet.y + f.bob, scale: petScale });
   }
 
@@ -779,16 +871,19 @@ function draw() {
     }
   }
   // yarn ball under the cursor while following
-  if (following && cursor && cursor.x >= 0 && cursor.x <= world.width) {
+  if (following && !calm() && cursor && cursor.x >= 0 && cursor.x <= world.width) {
     drawSprite(ctx, ITEMS.yarn, { x: cursor.x, y: foodRestY(world), scale: 3 });
   }
   drawNight(); // before the speech bubbles and bars, which stay easy to read
   if (gaza()) garden.drawLight();
+  sky.drawLight();
 
   const step = tutorialStep(save.tutorial);
   skipRect = null;
-  if (step) skipRect = drawBubble(strings.tutorial[step], true);
-  else if (hintFor > 0) drawBubble(strings.controlHint, false);
+  if (hintFor > 0 && (!step || calm())) drawBubble(strings.controlHint, false);
+  else if (calm()) drawBars();
+  else if (notices.length) drawBubble(notices[0], false);
+  else if (step) skipRect = drawBubble(strings.tutorial[step], true);
   else if (levelUpFor > 0) drawBubble(`♥ ${strings.bondUp.replace('{n}', levelShown)}`, false);
   else drawBars();
   drawMenuButton();
@@ -797,6 +892,6 @@ function draw() {
 // Handy from the dev tools console (and used by the DH_SNAPSHOT dev helper).
 window.__dh = {
   setTime: (t) => ((fakeTime = t), (night = nightness(now())), (season = seasonOf(now()))),
-  select, feedPet, throwBall, growBond, setMode, garden, get pet() { return pet; }, get save() { return save; }, P, world };
+  select, feedPet, throwBall, growBond, setMode, garden, sky, notice, get pet() { return pet; }, get save() { return save; }, P, world };
 
 requestAnimationFrame(tick);

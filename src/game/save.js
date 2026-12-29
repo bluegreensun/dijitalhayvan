@@ -4,6 +4,7 @@ import { decay, freshNeeds, RESTING_FACTOR } from './needs.js';
 import { LANGS } from './i18n.js';
 import { CARE_PER_DAY } from './bond.js';
 import { defaultGarden, normalizeTheme, normalizeGarden, normalizeAccessories } from './garden.js';
+import { newWork, normalizeWork, pause } from './focus.js';
 
 export const SAVE_VERSION = 1;
 
@@ -20,6 +21,7 @@ export function newSave(now = Date.now()) {
     theme: 'original', // 'original' | 'gaza' (Gaza — Garden of Hope)
     garden: defaultGarden(), // Gaza theme options: { flag, ambient, decor }
     accessories: {}, // { animal: 'keffiyeh' | 'crown' | ... }, nothing by default
+    work: newWork(), // focus sessions, tasks, Mil and stars, see focus.js
     savedAt: now,
   };
 }
@@ -39,6 +41,7 @@ export function normalize(save, now = Date.now()) {
       Object.assign(pets[k], { careDay: p.careDay.slice(0, 10), care: Math.max(0, Math.min(CARE_PER_DAY, p.care)) });
     }
   }
+  const work = normalizeWork(save.work);
   const mode = save.mode === 'water' ? 'water' : 'grass';
   return {
     version: SAVE_VERSION,
@@ -51,17 +54,21 @@ export function normalize(save, now = Date.now()) {
     sound: save.sound === true,
     theme: normalizeTheme(save.theme),
     garden: normalizeGarden(save.garden),
-    accessories: normalizeAccessories(save.accessories, ANIMAL_ORDER),
+    accessories: normalizeAccessories(save.accessories, ANIMAL_ORDER, work.bought.map((b) => b.item)),
+    work,
     savedAt: Number.isFinite(save.savedAt) && save.savedAt > 0 ? save.savedAt : now,
   };
 }
 
-/** Apply time passed since savedAt: active pet at full rate, others resting. */
+/**
+ * Apply time passed since savedAt: active pet at full rate, others resting.
+ * Time with the app closed is never focus time: a session comes back paused.
+ */
 export function catchUp(save, now = Date.now()) {
   const seconds = Math.max(0, (now - save.savedAt) / 1000);
   const pets = {};
   for (const [k, needs] of Object.entries(save.pets)) {
     pets[k] = decay(needs, seconds, k === save.active ? 1 : RESTING_FACTOR);
   }
-  return { ...save, pets, savedAt: now };
+  return { ...save, pets, work: pause(save.work, true), savedAt: now };
 }

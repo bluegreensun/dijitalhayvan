@@ -1,6 +1,6 @@
 // Main process: the transparent strip window at the bottom of the screen,
 // the menu window, the tray icon and saving.
-import { app, BrowserWindow, ipcMain, screen, globalShortcut, shell, net } from 'electron';
+import { app, BrowserWindow, ipcMain, screen, globalShortcut, shell, net, powerMonitor } from 'electron';
 import { join } from 'node:path';
 import { writeFileSync } from 'node:fs';
 import { loadSave, writeSave } from './store.js';
@@ -104,6 +104,10 @@ function createStage(onShown = () => {}) {
       if (process.env.DH_SNAPSHOT_JS && !app.isPackaged) await stage.webContents.executeJavaScript(process.env.DH_SNAPSHOT_JS);
       await new Promise((r) => setTimeout(r, Number(process.env.DH_SNAPSHOT_WAIT || 2500)));
       const target = process.env.DH_SNAPSHOT_MENU ? (openMenu(), await new Promise((r) => setTimeout(r, 1500)), menu) : stage;
+      if (process.env.DH_SNAPSHOT_MENU_JS && !app.isPackaged) {
+        await target.webContents.executeJavaScript(process.env.DH_SNAPSHOT_MENU_JS);
+        await new Promise((r) => setTimeout(r, 1200));
+      }
       const img = await target.webContents.capturePage();
       writeFileSync(process.env.DH_SNAPSHOT, img.toPNG());
       app.quit();
@@ -199,6 +203,10 @@ setInterval(() => {
   if (following) stage.webContents.send('cursor', local);
 }, 33);
 
+// A strip hidden behind a full-screen app has its timers slowed down. Focus time
+// must not depend on that, so while a session runs the strip gets a nudge each second.
+setInterval(() => save?.work.session?.running && command('beat'), 1000);
+
 function setFollow(on) {
   following = on;
   stage?.webContents.send('follow', on);
@@ -293,6 +301,9 @@ app.whenReady().then(() => {
   });
   globalShortcut.register(CONTROL_SHORTCUT, () => setControl(!controlling));
   if (save.follow) setFollow(true);
+
+  // the computer goes to sleep: a running session pauses right away
+  powerMonitor.on('suspend', () => command('focus', { do: 'sleep' }));
 
   checkForUpdate();
   setInterval(checkForUpdate, 6 * 60 * 60 * 1000); // and every six hours

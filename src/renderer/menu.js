@@ -7,6 +7,7 @@ import { bondLevel, bondProgress, BOND_LEVELS } from '../game/bond.js';
 import { drawSprite } from './pixels.js';
 import { ACCESSORIES, accessoryAllowed, CROWN_LEVEL } from '../game/garden.js';
 import { TREES, FLOWERS, DOVES, FLAG_FRAMES } from '../game/sprites/garden.js';
+import { createWorkPages } from './workmenu.js';
 import { drawAccessory, drawTatreezBand, GAZA_GRASS } from './garden.js';
 
 const api = window.pets;
@@ -196,7 +197,7 @@ function drawPreview(canvas, theme, time) {
   const y = ground + 2;
   drawSprite(ctx, sprite, { x: px, y, scale, frame, flip });
   const acc = state.save.accessories?.[kind];
-  if (acc && accessoryAllowed(acc, bondLevel(state.save.pets[kind].bond))) drawAccessory(ctx, kind, acc, { sprite, frame, legless: false, flip, x: px, y, scale });
+  if (acc && accessoryAllowed(acc, bondLevel(state.save.pets[kind].bond), state.save.work.bought.map((b) => b.item))) drawAccessory(ctx, kind, acc, { sprite, frame, legless: false, flip, x: px, y, scale });
 }
 
 const accCards = {};
@@ -248,6 +249,7 @@ function paintTatreezTop() {
 }
 
 // ---- live state -------------------------------------------------------------------
+const pages = createWorkPages({ t, cmd, fitScale, state });
 let shownHero = null;
 function render(s) {
   state = s;
@@ -293,6 +295,7 @@ function render(s) {
   paintAccessories(kind, bondLevel(save.pets[kind].bond));
   animatePreviews();
   langSeg(save.lang);
+  pages.render(s);
 }
 
 render(state);
@@ -301,4 +304,4 @@ api.on('menu:state', render);
 // Tell the window how tall the page is, so long languages are not cut off.
 const reportSize = () => cmd('size', Math.ceil(document.body.getBoundingClientRect().height));
 document.fonts?.ready.then(reportSize);
-new ResizeObserver(reportSize).observe(document.body);
+new ResizeObserver(() => requestAnimationFrame(reportSize)).observe(document.body);

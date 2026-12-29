@@ -3,6 +3,8 @@
 // menu, the build scripts and the tests.
 import { frameRows, poseRows } from './sprite.js';
 import { SPRITES } from './sprites/animals.js';
+import { SHOP_ACCESSORIES } from './shop.js';
+
 
 // ---- themes and their settings -------------------------------------------------------
 export const THEMES = ['original', 'gaza'];
@@ -24,11 +26,12 @@ export function normalizeGarden(garden) {
   return base;
 }
 
-/** { animal: accessory } with only known animals and accessories ('none' left out). */
-export function normalizeAccessories(acc, animals) {
+/** { animal: accessory } with only known animals and accessories ('none' left out). `owned`: bought in the shop. */
+export function normalizeAccessories(acc, animals, owned = []) {
   const out = {};
   if (!acc || typeof acc !== 'object') return out;
-  for (const k of animals) if (ACCESSORIES.includes(acc[k]) && acc[k] !== 'none') out[k] = acc[k];
+  const known = [...ACCESSORIES, ...SHOP_ACCESSORIES.filter((a) => owned.includes(a))];
+  for (const k of animals) if (known.includes(acc[k]) && acc[k] !== 'none') out[k] = acc[k];
   return out;
 }
 
@@ -76,9 +79,10 @@ export const PROP_WIDTH = { oliveA: 46, oliveB: 36, oliveC: 24, flag: 17, jasmin
  * little more, narrow ones less, and the middle always stays open.
  *
  * mode 'water' gives the coast instead: boats far out and shells on the sea floor.
+ * grown: what focusing has added (see GROWTH in heavens.js), null = nothing at all.
  * left: first free x after the Menu button. scale: screen pixels per sprite pixel.
  */
-export function layoutGarden({ width, mode = 'grass', variant = 0, flag = true, decor = true, left = 120, scale = 3 }) {
+export function layoutGarden({ width, mode = 'grass', variant = 0, flag = true, decor = true, left = 120, scale = 3, grown = null }) {
   const rng = seededRandom(variant * 7919 + Math.round(width));
   const out = [];
   const add = (sprite, x, extra = {}) => out.push({ sprite, x: Math.round(x), phase: rng() * Math.PI * 2, ...extra });
@@ -148,6 +152,15 @@ export function layoutGarden({ width, mode = 'grass', variant = 0, flag = true, 
   // a few lone poppies and jasmine across the grass, never in a crowd
   const lone = narrow ? 1 : Math.round(W / 420);
   for (let i = 0; i < lone; i++) add(rng() < 0.7 ? 'poppy' : 'poppyHalf', W * (0.35 + rng() * 0.4), { layer: 'flower', flip: rng() < 0.5 });
+
+  // your own olive, right of the big tree; last, so it never moves the rest around
+  if (grown) {
+    const has = (what) => grown.includes(what);
+    const x = Math.min(treeX + w(treeName) / 2 + w('melon') + w('slice') + 78, W * 0.42);
+    add(has('fruit') ? 'oliveFruit' : has('tree') ? 'oliveC' : 'sapling', x, { layer: 'back', own: true });
+    if (has('poppies')) for (const [dx, name] of [[-20, 'poppy'], [22, 'poppyHalf'], [34, 'poppy']]) add(name, x + dx, { layer: 'flower', flip: dx < 0, own: true });
+    if (has('jasmine')) for (const dx of [-48, 58]) add('jasmine', x + dx, { layer: 'flower', flip: dx < 0, own: true });
+  }
   return out;
 }
 
@@ -383,7 +396,16 @@ const ACC_PALETTES = {
   collar: { r: '#c8323b', k: '#252525', g: '#3f6b35', w: '#faf6ec', y: '#e8b85c', x: '#3b2a2f' },
   crown: { s: '#a8b58a', o: '#6b7d45', d: '#43552d', f: '#3b2b3c', x: '#2f3a22' },
   poppy: { r: '#d93636', R: '#ef6a5e', c: '#252525', l: '#7ea64e', d: '#9e2328' },
+  // from the shop
+  strawhat: { k: '#8a6330', y: '#f0d488', h: '#fbeab4', d: '#cda455', r: '#c8323b', R: '#9e2328' },
+  glasses: { k: '#5a3a1e', h: '#fffdf2', g: '#d5e8f0' },
+  sunglasses: { k: '#1d1b22', h: '#8fb4d8', b: '#3a3644' },
+  jasmine: { w: '#ffffff', W: '#e6ddc6', y: '#e8b85c', g: '#5f8a3e' },
+  bowtie: { x: '#6e151c', r: '#d3303a', R: '#ef6a5e', d: '#a3222b' },
+  keffiyeh2: { w: '#faf6ec', g: '#4f7a34', d: '#2f5a2a', r: '#c8323b', x: '#7a1d25', y: '#e8b85c' },
 };
+/** Accessories that sit on the head or face instead of the neck. */
+const ON_HEAD = ['crown', 'poppy', 'strawhat', 'glasses', 'sunglasses'];
 
 const repeat = (tile, n) => tile.repeat(Math.ceil(n / tile.length)).slice(0, n);
 const transpose = (rows) => [...rows[0]].map((_, x) => rows.map((r) => r[x]).join(''));
@@ -410,6 +432,38 @@ export function accessorySprite(kind, accessory, neck = ANCHORS[kind]?.neck) {
     const [fx, fy] = a.flower;
     return { palette, rows: ['.Rr.', 'Rrrd', 'rcrd', '.dl.', '..l.'].slice(0, 4), dx: fx - 2, dy: fy - 2 };
   }
+  if (accessory === 'strawhat') {
+    const [cx, top, hw] = a.head;
+    const c = Math.max(4, hw - 2); // the crown of the hat; the brim is 3 wider on each side
+    const row = (l, fill, r) => '...' + l + fill.repeat(c - 2) + r + '...';
+    const rows = [
+      '....' + 'k'.repeat(c - 2) + '....', row('k', 'h', 'k'), row('k', 'y', 'k'), row('k', 'r', 'R'),
+      'kk' + 'h' + 'y'.repeat(c) + 'dkk', '.k' + 'd'.repeat(c + 2) + 'k.',
+    ].map((r) => r.padEnd(c + 6, '.'));
+    return { palette, rows, dx: cx - Math.floor((c + 6) / 2), dy: top - 5 };
+  }
+  if (accessory === 'glasses' || accessory === 'sunglasses') {
+    // round the front eye; animals facing us get two lenses, the others an arm to the ear
+    const base = frameRows(SPRITES[kind], 'base');
+    const eye = eyeOf(base);
+    const other = base[eye.y].slice(0, eye.x - 2).lastIndexOf('e');
+    const lens = (ex) => {
+      const x0 = ex - (base[eye.y][ex - 1] === 'e' ? 3 : 2); // 5 wide, the eye in its middle
+      if (accessory === 'sunglasses') return { x0, rows: ['.....', 'kkkkk', 'khbbk', 'kbbbk', '.kkk.'] };
+      // clear glass: the eye itself stays uncovered
+      const glass = [0, 1, 2].map((y) => [1, 2, 3].map((x) => (base[eye.y - 1 + y][x0 + x] === 'e' ? '.' : x + y === 1 ? 'h' : 'g')).join(''));
+      return { x0, rows: ['.kkk.', ...glass.map((g) => `k${g}k`), '.kkk.'] };
+    };
+    const front = lens(eye.x);
+    const back = other >= 0 ? lens(other) : { x0: front.x0 - 3, rows: ['', '', '', '', ''] };
+    const gap = front.x0 - back.x0 - back.rows[0].length;
+    return { palette, rows: front.rows.map((r, y) => back.rows[y] + (y === 1 ? 'k' : '.').repeat(gap) + r), dx: back.x0, dy: eye.y - 2 };
+  }
+  if (accessory === 'bowtie') {
+    // under the chin: the front end of the neck, or the throat when the neck points down
+    const at = dir === 'v' ? { dx: nx - 2, dy: ny + len - 3 } : { dx: nx + len - 6, dy: ny };
+    return { palette, rows: ['xx...xx', 'xRrxrdx', 'xrrdrdx', 'xrdxrdx', 'xx...xx'], ...at };
+  }
   // bands round the neck: drawn lying ('h'), then turned for 'v'
   let rows;
   if (accessory === 'keffiyeh') {
@@ -433,6 +487,15 @@ export function accessorySprite(kind, accessory, neck = ANCHORS[kind]?.neck) {
     const mid = Math.floor(len / 2);
     const pend = (row) => '.'.repeat(mid - 1) + row + '.'.repeat(Math.max(0, len - mid - 2));
     rows = [repeat('krkg', len), repeat('rwry', len), 'x'.repeat(len), pend('.r.'), pend('rgr'), pend('.r.')].map((r) => r.slice(0, len));
+  } else if (accessory === 'jasmine') {
+    // little white flowers on a green thread, one hanging in front
+    const mid = Math.floor(len / 2);
+    const pend = (row) => ('.'.repeat(mid - 1) + row).padEnd(len, '.');
+    rows = [repeat('.w.g', len), repeat('wywg', len), repeat('.W.g', len), pend('.w.'), pend('wyw'), pend('.W.')].map((r) => r.slice(0, len));
+  } else if (accessory === 'keffiyeh2') {
+    // olive leaves woven in green, a red cross-stitch border and golden tassels
+    const tail = ['gwd', 'wgw', 'rxr', 'y.y'].map((t) => t + '.'.repeat(len - 3));
+    rows = [repeat('wgwd', len), repeat('gwdw', len), repeat('rxry', len), repeat('gwgw', len), ...tail];
   } else return null;
   if (dir === 'v') {
     // across the body: the band stands up, extra bits (tail, triangle) hang off the bottom
@@ -469,14 +532,15 @@ export function anchorShift(kind, frame = 'base') {
 /** Everything the renderer needs: picture plus its top-left in the frame's pixels. */
 export function accessoryPlacement(kind, accessory, frame = 'base') {
   const neck = neckIn(kind, frame);
-  if (neck && accessory !== 'crown' && accessory !== 'poppy') return accessorySprite(kind, accessory, neck);
+  if (neck && !ON_HEAD.includes(accessory)) return accessorySprite(kind, accessory, neck);
   const s = accessorySprite(kind, accessory);
   if (!s) return null;
   const { dx, dy } = anchorShift(kind, frame);
   return { ...s, dx: s.dx + dx, dy: s.dy + dy };
 }
 
-/** May this pet wear this accessory? (The crown is earned with a full bond.) */
-export function accessoryAllowed(accessory, level) {
+/** May this pet wear this accessory? (The crown is earned with a full bond, shop items are bought.) */
+export function accessoryAllowed(accessory, level, owned = []) {
+  if (SHOP_ACCESSORIES.includes(accessory)) return owned.includes(accessory);
   return ACCESSORIES.includes(accessory) && (accessory !== 'crown' || level >= CROWN_LEVEL);
 }

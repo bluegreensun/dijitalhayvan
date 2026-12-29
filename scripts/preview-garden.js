@@ -5,12 +5,14 @@ import { writeFileSync } from 'node:fs';
 import { SPRITES } from '../src/game/sprites/animals.js';
 import { TREES, FLOWERS, PROPS, DOVES, BOATS, FLAG_FRAMES, LEAVES, butterfly, TATREEZ, TATREEZ_MOTIFS } from '../src/game/sprites/garden.js';
 import { framePixels } from '../src/game/sprite.js';
-import { ACCESSORIES, accessoryPlacement } from '../src/game/garden.js';
+import { ACCESSORIES as FREE, accessoryPlacement } from '../src/game/garden.js';
+import { SHOP_ACCESSORIES } from '../src/game/shop.js';
 import { ANIMAL_ORDER } from '../src/game/animals.js';
 import { createImage } from './png.js';
 
 const out = process.argv[2] || 'garden-preview.png';
 const S = 5;
+const ACCESSORIES = [...FREE, ...SHOP_ACCESSORIES];
 const clean = (r) => r.replace(/ /g, '');
 
 const art = [

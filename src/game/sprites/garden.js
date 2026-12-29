@@ -154,6 +154,11 @@ export const TREES = {
   ], 11),
 };
 
+// The young olive again, in fruit: ripe green and purple olives among the leaves.
+const FRUIT = [[5, 5], [9, 3], [14, 4], [18, 6], [7, 8], [12, 7], [16, 9], [20, 8], [10, 10], [4, 8]];
+const hang = (rows) => rows.map((r, y) => [...r].map((ch, x) => (!'dos'.includes(ch) ? ch : FRUIT.some(([a, b]) => a === x && b === y) ? 'F' : FRUIT.some(([a, b]) => a === x && b + 1 === y) ? 'f' : ch)).join(''));
+TREES.oliveFruit = { ...TREES.oliveC, palette: { ...OLIVE, F: '#b9c94a', f: '#5b3a63' }, base: hang(TREES.oliveC.base), sway: hang(TREES.oliveC.sway) };
+
 // ---- flowers ------------------------------------------------------------------------
 // Red poppies of the Palestinian countryside, in three stages of growth, and
 // white jasmine. `sway` frames lean the flower head with the wind.
@@ -388,10 +393,11 @@ export const BUTTERFLY_COLORS = [
   { k: '#3a2a2a', y: '#f2d06b', o: '#e8a04c' }, // yellow
   { k: '#3a2a2a', y: '#f2a7b5', o: '#e07a8a' }, // pink
 ];
-export const butterfly = (i = 0) => ({
-  open: { palette: BUTTERFLY_COLORS[i % BUTTERFLY_COLORS.length], base: ['y.y', 'oko', 'y.y'] },
-  shut: { palette: BUTTERFLY_COLORS[i % BUTTERFLY_COLORS.length], base: ['.y.', '.k.', '.o.'] },
-});
+const BUTTERFLIES = BUTTERFLY_COLORS.map((palette) => ({
+  open: { palette, base: ['y.y', 'oko', 'y.y'] },
+  shut: { palette, base: ['.y.', '.k.', '.o.'] },
+}));
+export const butterfly = (i = 0) => BUTTERFLIES[i % BUTTERFLIES.length];
 
 /** A falling olive leaf, both sides (it flips as it falls). */
 export const LEAVES = {

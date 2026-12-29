@@ -1,11 +1,14 @@
 // Turns sprite pixel maps into small cached canvases and draws them scaled.
 import { framePixels } from '../game/sprite.js';
 
-const cache = new Map();
+// by sprite, not by its rows: two sprites may share a shape and differ in colour
+const cache = new WeakMap();
 
 export function spriteCanvas(sprite, frame = 'base', legless = false) {
-  const key = `${sprite.base.join('/')}|${frame}|${legless}`;
-  let c = cache.get(key);
+  let frames = cache.get(sprite);
+  if (!frames) cache.set(sprite, (frames = new Map()));
+  const key = `${frame}|${legless}`;
+  let c = frames.get(key);
   if (!c) {
     const { w, h, px } = framePixels(sprite, frame, { legless });
     c = document.createElement('canvas');
@@ -16,7 +19,7 @@ export function spriteCanvas(sprite, frame = 'base', legless = false) {
       ctx.fillStyle = p.color;
       ctx.fillRect(p.x, p.y, 1, 1);
     }
-    cache.set(key, c);
+    frames.set(key, c);
   }
   return c;
 }

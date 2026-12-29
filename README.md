@@ -44,6 +44,19 @@ Thirteen animals in a natural, detailed pixel style, in proportion to each other
 
 A short tutorial runs on first launch (click the × to skip). Everything except the pet and the thin ground strip lets your clicks through, so the window never gets in the way.
 
+## Work together
+
+Your pet can keep you company while you work. Menu → **Work together**:
+
+- **Focus** for 25 or 50 minutes, with or without a task. The pet calms down, a cloud crosses the sky as time passes and the Menu button shows a thin progress bar. Pause, resume or stop early whenever you like. Afterwards you may take a 5 or 10 minute break; the next session only starts when you start it.
+- **Rewards**: every full 25 minutes gives **25 Mil and 1 star**. Finishing a task you spent at least one block on gives 10 Mil, once a day. Nothing is ever taken away, and breaks, idling or feeding earn nothing.
+- **What counts**: only time while the app is running. If you close the app or the computer sleeps, the session waits, paused. The app never looks at your keyboard, windows or screen, and tasks stay in your save file.
+- **Shop**: hats, glasses, a jasmine necklace, a bow tie, a second keffiyeh and two little houses. Mil cannot be bought and has no real money value. All animals and everything that was free stay free.
+- **Album**: your months, your stars and four constellations (5, 10, 20 and 40 stars). Pick the one that shines over your desktop at night.
+- **Garden of Hope grows** with your total focus time (1, 3, 5, 10 and 20 hours): a sapling becomes an olive tree, poppies and jasmine bloom, and a kite goes up. It shows in the Gaza theme and never withers.
+
+In the browser demo the save lives in that browser, so use one tab at a time. A sleeping computer is noticed there by the gap in time (over 90 seconds).
+
 ## Theme: Gaza — Garden of Hope
 
 An optional theme (menu → **Theme**) that celebrates Palestinian nature, culture and hope: olive trees, red poppies and jasmine, watermelon, a small Palestinian flag, stones, shells and clay pots, white doves that sometimes land near your pet, and butterflies. It follows the real clock: fresh morning light, rich afternoons, golden sunsets, and moonlit nights with fireflies and doves asleep in the olive tree. Water pets get a coast with distant fishing boats. The arrangement changes every day and adapts to your screen width.
@@ -112,6 +125,9 @@ src/
     sprites/garden.js    the Gaza theme art (olive trees, flowers, doves, flag, tatreez...)
     garden.js            Gaza theme: settings, scene layout, doves, accessories
     pet.js               behaviour state machine (idle, move, eat, sleep, dragged, falling)
+    focus.js             focus sessions, tasks, Mil: one record, totals are always counted from it
+    shop.js              prices and items
+    heavens.js           constellations and garden growth
     needs.js             hunger / happiness over time
     world.js             ground mode, food, gravity
     save.js              save file shape + time passed while closed
