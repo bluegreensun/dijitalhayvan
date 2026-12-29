@@ -11,14 +11,35 @@ permissions:
   contents: read
 
 jobs:
+  # Tests, then a real start of the app, on all three systems. The pictures of the
+  # strip and the menu are kept with the run (Artifacts), to look at by eye.
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - run: npm ci
       - run: npm test
+      - name: Start the app
+        run: |
+          start() { if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a npx electron . --no-sandbox; else npx electron .; fi; }
+          DH_SNAPSHOT=strip.png start
+          DH_SNAPSHOT=menu.png DH_SNAPSHOT_MENU=1 start
+          test -s strip.png && test -s menu.png
+      - uses: actions/upload-artifact@v7
+        with:
+          name: screenshots-${{ matrix.os }}
+          path: '*.png'
+          if-no-files-found: error
 
   # Each system builds its own packages and hands them to the release job.
   package:

@@ -23,4 +23,8 @@ linux:
   target: [AppImage]
   category: Game
   icon: build/icon.png
+# Newer AppImage base: needs no FUSE 2, and starts without the Chromium sandbox
+# where the system does not allow it (Ubuntu 24.04 and later) instead of crashing.
+toolsets:
+  appimage: 1.0.3
 publish: null
