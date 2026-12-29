@@ -23,14 +23,21 @@ const PAW = [
   '................',
 ];
 
+/**
+ * macOS tints a black template image itself. Windows and Linux show the icon as
+ * it is, on a light or a dark bar: there the paw is orange with a dark edge.
+ */
 function pawIcon() {
+  const mac = process.platform === 'darwin';
+  const paw = (x, y) => PAW[y >> 1]?.[x >> 1] === '#';
   const size = 32;
   const buf = Buffer.alloc(size * size * 4); // BGRA, transparent
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++)
-      if (PAW[y >> 1][x >> 1] === '#') buf[(y * size + x) * 4 + 3] = 255; // black pixel
+      if (paw(x, y)) buf.set(mac ? [0, 0, 0, 255] : [71, 166, 255, 255], (y * size + x) * 4);
+      else if (!mac && [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => paw(x + dx, y + dy)))) buf.set([24, 36, 74, 255], (y * size + x) * 4);
   const img = nativeImage.createFromBitmap(buf, { width: size, height: size, scaleFactor: 2 });
-  img.setTemplateImage(true); // macOS tints it for light/dark menu bars
+  if (mac) img.setTemplateImage(true); // tinted for light/dark menu bars
   return img;
 }
 
@@ -83,6 +90,15 @@ export function createTray(h) {
             checked: save.mode === m,
             enabled: modeEditable,
             click: () => h.command('mode', m),
+          })),
+        },
+        {
+          label: t.themeTitle,
+          submenu: [['original', t.themeOriginal], ['gaza', t.themeGaza]].map(([theme, label]) => ({
+            label,
+            type: 'radio',
+            checked: (save.theme || 'original') === theme,
+            click: () => h.command('theme', theme),
           })),
         },
         { label: `💡 ${t.showTutorial}`, click: () => h.command('tutorial') },

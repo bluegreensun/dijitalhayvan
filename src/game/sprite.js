@@ -62,6 +62,27 @@ function applyOverrides(rows, overrides) {
   return rows;
 }
 
+/** Rows of an animation frame ('walk:3'), or null when the sprite has no such frame. */
+function animRows(sprite, frame) {
+  const [name, i] = frame.split(':');
+  return i === undefined ? null : sprite.anims?.[name]?.frames[Number(i)]?.map(clean) || null;
+}
+
+/** Name of the animation frame showing `time` seconds in ('walk:3'), or null without that animation. */
+export function animFrame(sprite, name, time) {
+  const a = sprite.anims?.[name];
+  return a ? `${name}:${Math.floor((time * 1000) / a.ms) % a.frames.length}` : null;
+}
+
+/** How long one round of an animation takes, in seconds (0 without it). */
+export function animLength(sprite, name) {
+  const a = sprite.anims?.[name];
+  return a ? (a.ms * a.frames.length) / 1000 : 0;
+}
+
+/** Screen pixels per art pixel: detailed sprites have their own, the others use `usual`. */
+export const spriteScale = (sprite, usual) => sprite.scale ?? usual;
+
 /**
  * Rows for a frame. Unknown frames fall back to base.
  *  - 'base', 'step', 'flap': drawn in animals.js ('step'/'flap' as row overrides).
@@ -71,8 +92,11 @@ function applyOverrides(rows, overrides) {
  *    (automatic), always with eyes closed.
  *  - 'eat': the drawn `eat` pose (mouth open), else base.
  *  - 'yawn': the drawn `yawn` pose (mouth wide open) with eyes closed.
+ *  - 'walk:3': frame 3 of the `walk` animation (detailed sprites, see `anims`).
  */
 export function frameRows(sprite, frame = 'base') {
+  const drawn = animRows(sprite, frame);
+  if (drawn) return drawn;
   let rows = sprite.base.map(clean);
   if (frame === 'blink') return closeEyes(rows);
   if (frame === 'happy') return happyEyes(rows);
@@ -84,6 +108,19 @@ export function frameRows(sprite, frame = 'base') {
   return frame === 'yawn' ? shutEyes(rows) : rows;
 }
 
+/**
+ * Rows of a frame's pose before its eyes are changed (open, shut, happy):
+ * where the head really is in that frame. Used to keep accessories on the head.
+ */
+export function poseRows(sprite, frame = 'base') {
+  const drawn = animRows(sprite, frame);
+  if (drawn) return drawn;
+  const rows = sprite.base.map(clean);
+  if (frame === 'sleep') return sprite.sleep ? applyOverrides(rows, sprite.sleep) : lieDown(rows, sprite.legRows);
+  if (frame !== 'base' && sprite[frame] && frame !== 'blink' && frame !== 'happy') return applyOverrides(rows, sprite[frame]);
+  return rows;
+}
+
 /** Remove `n` rows from the bottom (legs tucked in while flying / swimming). */
 export function withoutLegs(rows, n) {
   return n > 0 ? rows.slice(0, rows.length - n) : rows;
@@ -92,6 +129,14 @@ export function withoutLegs(rows, n) {
 export function spriteSize(sprite) {
   const rows = frameRows(sprite);
   return { w: rows[0].length, h: rows.length };
+}
+
+/** The part of the base frame that is really drawn: {x, y, w, h} without the empty margins. */
+export function inkBox(sprite) {
+  const { px } = framePixels(sprite);
+  const xs = px.map((p) => p.x), ys = px.map((p) => p.y);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x + 1, h: Math.max(...ys) - y + 1 };
 }
 
 // ---- automatic light ------------------------------------------------------------

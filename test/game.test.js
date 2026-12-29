@@ -1,3 +1,4 @@
+import { SIMPLE } from './simple-sprite.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SPRITES, ITEMS } from '../src/game/sprites/animals.js';
@@ -56,9 +57,8 @@ test('every frame keeps the sprite size (the pet does not jump around)', () => {
   }
 });
 
-test('sleeping animals lie down: legs tucked in, eyes closed', () => {
-  for (const [name, s] of Object.entries(SPRITES)) {
-    if (!s.legRows) continue;
+test('sleeping animals lie down: legs tucked in, eyes closed (simple format)', () => {
+  for (const [name, s] of Object.entries({ SIMPLE })) {
     const rows = frameRows(s, 'sleep');
     const blank = (r) => /^\.+$/.test(r);
     assert.ok(blank(rows[0]), `${name} should be lower while asleep`);
@@ -119,8 +119,8 @@ test('a pet that can yawn sometimes yawns, then carries on', () => {
   assert.notEqual(pet.state, 'yawn');
 });
 
-test('outlines take a dark colour from what they wrap', () => {
-  const { px } = framePixels(SPRITES.duck);
+test('outlines take a dark colour from what they wrap (simple format)', () => {
+  const { px } = framePixels(SIMPLE);
   const outline = px.find((p) => p.x === 0 || p.y === 0);
   assert.notEqual(outline.color, '#2a2320');
 });

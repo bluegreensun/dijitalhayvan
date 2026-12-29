@@ -7,7 +7,7 @@
 // shows it as arched eyes and little hops.
 import { ANIMALS } from './animals.js';
 import { SPRITES } from './sprites/animals.js';
-import { spriteSize } from './sprite.js';
+import { spriteSize, spriteScale } from './sprite.js';
 import { GRAVITY, BALL_R, groundTop, restY, foodRestY, removeFood, kickBall } from './world.js';
 
 const EAT_TIME = 1.6;
@@ -21,7 +21,8 @@ const REACH = 10; // px: close enough to a target
 
 export function petSize(kind, scale) {
   const { w, h } = spriteSize(SPRITES[kind]);
-  return { w: w * scale, h: h * scale };
+  const s = spriteScale(SPRITES[kind], scale);
+  return { w: w * s, h: h * s };
 }
 
 /** The natural way an animal moves in the current ground mode. */

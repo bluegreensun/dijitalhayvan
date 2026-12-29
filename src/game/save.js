@@ -3,6 +3,7 @@ import { ANIMAL_ORDER, modeFor } from './animals.js';
 import { decay, freshNeeds, RESTING_FACTOR } from './needs.js';
 import { LANGS } from './i18n.js';
 import { CARE_PER_DAY } from './bond.js';
+import { defaultGarden, normalizeTheme, normalizeGarden, normalizeAccessories } from './garden.js';
 
 export const SAVE_VERSION = 1;
 
@@ -16,6 +17,9 @@ export function newSave(now = Date.now()) {
     tutorial: 0, // tutorial progress, see tutorial.js
     follow: false, // pet chases the mouse cursor
     sound: false, // little 8-bit sounds, off until turned on
+    theme: 'original', // 'original' | 'gaza' (Gaza — Garden of Hope)
+    garden: defaultGarden(), // Gaza theme options: { flag, ambient, decor }
+    accessories: {}, // { animal: 'keffiyeh' | 'crown' | ... }, nothing by default
     savedAt: now,
   };
 }
@@ -45,6 +49,9 @@ export function normalize(save, now = Date.now()) {
     tutorial: Number.isInteger(save.tutorial) && save.tutorial > 0 ? save.tutorial : 0,
     follow: save.follow === true,
     sound: save.sound === true,
+    theme: normalizeTheme(save.theme),
+    garden: normalizeGarden(save.garden),
+    accessories: normalizeAccessories(save.accessories, ANIMAL_ORDER),
     savedAt: Number.isFinite(save.savedAt) && save.savedAt > 0 ? save.savedAt : now,
   };
 }

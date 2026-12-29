@@ -9,7 +9,7 @@ const [out = 'frames.png', who = 'cat', which = 'base'] = process.argv.slice(2);
 const names = who.split(',');
 const frames = which.split(',');
 const S = 10;
-const CELL = 36 * S;
+const CELL = 64 * S;
 const img = createImage(CELL * frames.length, CELL * names.length, '#e8f4e8');
 names.forEach((name, row) =>
   frames.forEach((frame, col) => {

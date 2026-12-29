@@ -43,7 +43,7 @@
       .card:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--ink); }
       .card:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
       .card.active { background: var(--sun); cursor: default; }
-      .card canvas { width: 72px; height: 60px; image-rendering: pixelated; }
+      .card canvas { width: 72px; height: 60px; } /* 6 canvas pixels per CSS pixel, scaled down smoothly */
       .card .n { font-size: 11px; }
       .card .bar { width: 100%; height: 6px; border-width: 1px; }
       .hearts { color: var(--happy); letter-spacing: 1px; }
@@ -52,6 +52,22 @@
       .hero .bond .bar i { background: var(--happy); }
       .card .hearts { font-size: 9px; line-height: 1; }
 
+      /* theme picker */
+      #tatreezTop { display: block; width: calc(100% + 40px); height: 10px; margin: -16px -20px 10px; image-rendering: pixelated; }
+      .themes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+      .theme { background: var(--card); border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); cursor: pointer; padding: 5px;
+        display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+      .theme:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--ink); }
+      .theme.active { background: var(--sun); cursor: default; }
+      .theme canvas { width: 100%; height: 72px; image-rendering: pixelated; display: block; }
+      .theme .n { font-size: 12px; text-align: center; }
+      #gardenOpts { margin-bottom: 10px; }
+      .accs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+      .acc { background: var(--card); border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); cursor: pointer; padding: 3px;
+        display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; text-align: center; }
+      .acc canvas { width: 76px; height: 56px; image-rendering: pixelated; }
+      .acc.active { background: var(--sun); cursor: default; }
+      .acc.locked { opacity: .45; cursor: not-allowed; }
       /* buttons */
       .row { display: flex; flex-wrap: wrap; gap: 8px; }
       button {
@@ -82,8 +98,9 @@
     </style>
   </head>
   <body>
+    <canvas id="tatreezTop" width="760" height="10" hidden></canvas>
     <div class="hero">
-      <canvas id="hero" width="100" height="80"></canvas>
+      <canvas id="hero" width="200" height="160"></canvas>
       <div>
         <div class="name" id="heroName"></div>
         <div class="bars">
@@ -115,6 +132,22 @@
       <h2 id="tPick"></h2>
       <p class="hint" id="pickHint"></p>
       <div class="grid" id="grid"></div>
+    </section>
+
+    <section>
+      <h2 id="tTheme"></h2>
+      <p class="hint" id="themeHint"></p>
+      <div class="themes">
+        <div class="theme" id="thOriginal"><canvas width="300" height="72"></canvas><span class="n" id="nOriginal"></span></div>
+        <div class="theme" id="thGaza"><canvas width="300" height="72"></canvas><span class="n" id="nGaza"></span></div>
+      </div>
+      <div class="row" id="gardenOpts">
+        <button class="toggle" id="bFlag"></button>
+        <button class="toggle" id="bAmbient"></button>
+        <button class="toggle" id="bDecor"></button>
+      </div>
+      <h2 id="tAccessory" style="font-size: 11px"></h2>
+      <div class="accs" id="accs"></div>
     </section>
 
     <section>

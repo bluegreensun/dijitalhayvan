@@ -7,11 +7,11 @@ Ekranının alt kısmında yaşayan minik bir pixel evcil hayvan. Besle, tutup f
 **[▶ Tarayıcıda dene](https://bluegreensun.github.io/dijitalhayvan/)**, kurulum gerekmez.
 
 ![Çimde yürüyen köpek](docs/grass.png)
-![Suda yüzen yunus](docs/water.png)
+![Sudan zıplayan yunus](docs/water.png)
 
 ## Hayvanlar
 
-Sevimli (cozy, chibi) piksel tarzında on üç hayvan var, ekranda aynı anda bir tane olur. **Menüden** seçersin; diğerleri dinlenir (4 kat daha yavaş acıkırlar).
+Doğal ve detaylı piksel tarzında, birbirine orantılı on üç hayvan var, ekranda aynı anda bir tane olur. **Menüden** seçersin; diğerleri dinlenir (4 kat daha yavaş acıkırlar).
 
 ![Tüm sprite'lar](docs/sprites.png)
 
@@ -44,6 +44,16 @@ Sevimli (cozy, chibi) piksel tarzında on üç hayvan var, ekranda aynı anda bi
 
 İlk açılışta kısa bir tutorial çıkar (geçmek için ×). Hayvan ve ince zemin şeridi dışındaki her yer tıklamaları alttaki pencerelere geçirir.
 
+## Tema: Gazze — Umut Bahçesi
+
+Filistin'in doğasını, kültürünü ve umudu kutlayan isteğe bağlı bir tema (menü → **Tema**): zeytin ağaçları, gelincikler ve yasemin, karpuz, küçük bir Filistin bayrağı, taşlar, deniz kabukları ve toprak testiler, bazen hayvanının yanına konan beyaz güvercinler ve kelebekler. Gerçek saati izler: taze sabah ışığı, canlı öğleden sonralar, altın gün batımı, ateşböcekli ve güvercinlerin zeytin ağacında uyuduğu ay ışıklı geceler. Su hayvanları için uzakta balıkçı tekneleri olan bir kıyı. Yerleşim her gün değişir ve ekran genişliğine uyar.
+
+![Gündüz Gazze teması](docs/gaza/day.png)
+
+- **Seçenekler** (menü): bayrağı göster/gizle, canlı animasyonlar ve bahçe süsleri açık/kapalı. Sistemin "hareketi azalt" ayarı açıksa animasyonlar durur.
+- **Aksesuarlar** (menü, hayvan başına): Filistin poşusu, karpuz bandana, tatreez tasma, gelincik ve ♥5 bağda açılan zeytin tacı. Varsayılan olarak kapalı.
+- Tema değiştirmek hayvanına, ihtiyaçlarına, bağına ya da diğer ayarlara dokunmaz.
+
 ## Kurulum
 
 [Releases](../../releases/latest) sayfasından son sürümü indir. Sürümler imzalı değil, bu yüzden sistemin bir kere güvenip güvenmediğini sorar.
@@ -61,10 +71,12 @@ Sevimli (cozy, chibi) piksel tarzında on üç hayvan var, ekranda aynı anda bi
 chmod +x Dijital.Hayvan-*.AppImage
 ./Dijital.Hayvan-*.AppImage
 ```
-- Açılmazsa FUSE 2'yi kur: `sudo apt install libfuse2` (Ubuntu 24.04 ve sonrası: `libfuse2t64`).
+- Wayland oturumunda uygulama kendini X11 (XWayland) altında başlatır, çünkü Wayland bir uygulamanın kendi penceresini ekranın altına yerleştirmesine izin vermez.
 - 🐾 için masaüstünde sistem tepsisi olmalı (GNOME'da: AppIndicator eklentisi).
 
 **Güncellemeler**: yeni sürüm çıkınca menünün üstünde **🎁 Yeni sürüm** düğmesi belirir ve indirme sayfasını açar.
+
+Oyun macOS'ta geliştiriliyor ve oynanıyor. Windows ve Linux sürümleri yalnızca otomatik olarak sınanıyor (GitHub makinelerinde birim testleri ve uygulamanın açılması); orada bir gariplik görürsen lütfen [issue aç](../../issues).
 
 ## Kaynaktan çalıştırma
 
@@ -86,12 +98,13 @@ npm start
 
 ## Hayvan ekleme / değiştirme
 
-1. `src/game/sprites/animals.js` içinde çiz. Her satır bir metin; `.` şeffaf, diğer harfler paletteki renkler. Boşluklar yok sayılır (sütunları 4'erli gruplamak için). Yürüme/yüzme için `step`, uçanlar için `flap` karesini satır değişiklikleri olarak ekle. İstersen `eat` (ağız açık) ve `yawn` (ağız kocaman açık) karelerini de ekle; uyuma, göz kırpma ve mutlu gözler kendiliğinden üretilir.
-2. `src/game/animals.js` içinde neler yapabildiğini yaz ve `ANIMAL_ORDER`'a ekle.
-3. Adını `src/game/i18n.js`'e ekle.
-4. Görmek için `npm run preview -- /tmp/sheet.png`, kontrol için `npm test`.
-
-Sadece düz renk çiz: ışık (üst/sol kenarlarda sıcak parlaklık, alt/sağ kenarlarda serin gölge) `src/game/sprite.js` içinde otomatik eklenir.
+1. Çiz. Her satır bir metin; `.` şeffaf, diğer harfler paletteki renkler. İki yolu var:
+   - **Basit**, `src/game/sprites/animals.js` içinde: bir `base` resmi, yürüme/yüzme için `step`, uçanlar için `flap` karesi (satır değişiklikleri olarak). `legRows` ver ve sadece düz renk çiz: ışık, dış hat, uyuma, göz kırpma ve mutlu gözler `src/game/sprite.js` içinde kendiliğinden üretilir. Küçük bir örnek: `test/simple-sprite.js`.
+   - **Detaylı**, şu anki on üç hayvan gibi, `src/game/sprites/detailed/` içinde kendi dosyasında: ışığı elle çizilmiş, `anims` içinde kare süresi ve istenen sayıda tam kare (`walk`, `run`, `idle`, `eat`, `fly`, `flyEat`, `swim`, `swimEat`, `leap`: yalnızca hayvanın yapabildikleri).
+2. Diğerlerinin yanında doğru boyda dursun diye bir `scale` ver (çizim pikseli başına ekran pikseli).
+3. `src/game/animals.js` içinde neler yapabildiğini yaz ve `ANIMAL_ORDER`'a ekle.
+4. Adını `src/game/i18n.js`'e, atkı ve tacın yerini `src/game/garden.js` içindeki `ANCHORS`'a ekle.
+5. Görmek için `npm run preview -- /tmp/sheet.png`, kontrol için `npm test`.
 
 **Kalite kontrolü (isteğe bağlı).** Repoda Claude Code kullanıcıları için MIT lisanslı [Pixel Art Studio](https://github.com/AnastasiyaW/codex-claude-code-config) skill'i (`.claude/skills/pixel-art-studio`) ve bir reviewer agent'ı (`.claude/agents`) var. Sprite'ları kendin puanlamak için (Pillow ve numpy kurulu Python gerekir):
 
@@ -106,4 +119,6 @@ python3 .claude/skills/pixel-art-studio/scripts/quality_check.py /tmp/frames/cat
 
 ## Lisans
 
-[MIT](LICENSE). Bu repodaki tüm pixel art orijinaldir ve aynı lisansla dağıtılır.
+[MIT](LICENSE), hem kod hem pixel art için: ticari amaç dahil kullanabilir, değiştirebilir, paylaşabilirsin.
+
+Çizimlerin çoğu özgün. Köpeğin gövdesi ile tilki, at ve tavşanın yürüme, koşma, bekleme ve otlama kareleri ScratchIO'nun CC0 (kamu malı) çizimlerinden uyarlandı ([at](https://opengameart.org/content/animated-horse), [vahşi hayvanlar](https://opengameart.org/content/animated-wild-animals)); teşekkürler!

@@ -7,11 +7,11 @@ A tiny pixel-art pet that lives at the bottom of your screen. Feed it, pick it u
 **[▶ Try it in your browser](https://bluegreensun.github.io/dijitalhayvan/)**, no install needed.
 
 ![A dog walking on the grass strip](docs/grass.png)
-![A dolphin swimming in the water strip](docs/water.png)
+![A dolphin leaping out of the water strip](docs/water.png)
 
 ## Animals
 
-Thirteen animals in a cozy, chibi pixel style, one on screen at a time. Pick one in the **menu**; the others rest (they get hungry 4× slower).
+Thirteen animals in a natural, detailed pixel style, in proportion to each other, one on screen at a time. Pick one in the **menu**; the others rest (they get hungry 4× slower).
 
 ![All sprites](docs/sprites.png)
 
@@ -44,6 +44,19 @@ Thirteen animals in a cozy, chibi pixel style, one on screen at a time. Pick one
 
 A short tutorial runs on first launch (click the × to skip). Everything except the pet and the thin ground strip lets your clicks through, so the window never gets in the way.
 
+## Theme: Gaza — Garden of Hope
+
+An optional theme (menu → **Theme**) that celebrates Palestinian nature, culture and hope: olive trees, red poppies and jasmine, watermelon, a small Palestinian flag, stones, shells and clay pots, white doves that sometimes land near your pet, and butterflies. It follows the real clock: fresh morning light, rich afternoons, golden sunsets, and moonlit nights with fireflies and doves asleep in the olive tree. Water pets get a coast with distant fishing boats. The arrangement changes every day and adapts to your screen width.
+
+![Gaza theme by day](docs/gaza/day.png)
+![Gaza theme at sunset](docs/gaza/sunset.png)
+![Gaza theme at night](docs/gaza/night.png)
+
+- **Options** (menu): show or hide the flag, turn ambient animations (doves, butterflies, falling leaves, swaying) and decorations on or off. Animations also stop if your system asks for reduced motion.
+- **Accessories** (menu, per animal): keffiyeh scarf, watermelon bandana, tatreez collar, poppy, and an olive crown that unlocks at bond ♥5. Off by default; they are drawn over the pet and follow it walking, flying, swimming and sleeping.
+- **Little touches**: click the ground under the olive tree and leaves fall; on a flower, petals fly; click a dove and it flies off. A happy pet attracts a butterfly, a sleeping one may get a dove resting beside it, and each new bond level makes a poppy bloom.
+- Switching themes never touches your pet, its needs, bond or any other setting. Everything stays inside the thin strip at the bottom: no new click-blocking areas (only a dove standing on the grass takes clicks, briefly).
+
 ## Install
 
 Download the latest build from [Releases](../../releases/latest). The builds are not code-signed, so your system asks once whether you trust them.
@@ -61,10 +74,12 @@ Download the latest build from [Releases](../../releases/latest). The builds are
 chmod +x Dijital.Hayvan-*.AppImage
 ./Dijital.Hayvan-*.AppImage
 ```
-- If it does not start, install FUSE 2: `sudo apt install libfuse2` (Ubuntu 24.04 and later: `libfuse2t64`).
+- On a Wayland session the app starts itself under X11 (XWayland), because Wayland does not let an app place its own window at the bottom of the screen.
 - The 🐾 needs a desktop with a system tray (on GNOME: the AppIndicator extension).
 
 **Updates**: when a new version is out, a **🎁 New version** button appears at the top of the menu and opens the download page.
+
+The game is made and played on macOS. The Windows and Linux builds are tested only automatically (unit tests and a start of the app on GitHub's machines), so if something looks wrong there, please [open an issue](../../issues).
 
 ## Run from source
 
@@ -80,6 +95,7 @@ npm start
 | `npm start` | Run the app |
 | `npm test` | Unit tests for the game logic |
 | `npm run preview -- out.png` | Render every sprite into a PNG sheet |
+| `npm run preview:garden -- out.png` | Render the Gaza theme art and every animal wearing every accessory |
 | `npm run icon` | Rebuild `build/icon.png` from the cat sprite |
 | `npm run dist` | Package the app for your OS into `dist/` |
 | `npm run web` | Build the browser demo into `site/` and serve it at http://localhost:5173 |
@@ -91,7 +107,10 @@ src/
   main/        Electron main process: strip window, tray icon, menu window, save file
   renderer/    Canvas drawing and mouse input (stage = the strip, menu = picker and buttons)
   game/        Pure game logic, no DOM or Electron: easy to test
-    sprites/animals.js   all the pixel art, as text
+    sprites/animals.js   the list of animals; food, toys and icons as text
+    sprites/detailed/    the animals: natural proportions, many-frame animations
+    sprites/garden.js    the Gaza theme art (olive trees, flowers, doves, flag, tatreez...)
+    garden.js            Gaza theme: settings, scene layout, doves, accessories
     pet.js               behaviour state machine (idle, move, eat, sleep, dragged, falling)
     needs.js             hunger / happiness over time
     world.js             ground mode, food, gravity
@@ -107,12 +126,13 @@ The browser demo runs the same `src/game` and `src/renderer` code in two iframes
 
 ## Add or change an animal
 
-1. Draw it in `src/game/sprites/animals.js`. Each row is a string; `.` is transparent, every other letter is a palette colour. Spaces are ignored (use them to group columns by 4). Add a `step` frame (walk/swim) and, for flyers, a `flap` frame as row overrides. Optionally add `eat` (mouth open) and `yawn` (mouth wide open) frames; sleeping, blinking and happy eyes are made automatically.
-2. Describe what it can do in `src/game/animals.js` and add it to `ANIMAL_ORDER`.
-3. Add its name in `src/game/i18n.js`.
-4. `npm run preview -- /tmp/sheet.png` to look at it, `npm test` to check it.
-
-Draw flat colours only: light (a warm highlight on top/left edges, a cool shadow on bottom/right edges) is added automatically in `src/game/sprite.js`.
+1. Draw it. Each row is a string; `.` is transparent, every other letter is a palette colour. There are two ways:
+   - **Simple**, in `src/game/sprites/animals.js`: a `base` picture, a `step` frame (walk/swim) and, for flyers, a `flap` frame as row overrides. Set `legRows`; draw flat colours only: light, outlines, sleeping, blinking and happy eyes are made automatically in `src/game/sprite.js`. See `test/simple-sprite.js` for a tiny example.
+   - **Detailed**, like all thirteen animals now, in its own file in `src/game/sprites/detailed/`: drawn light, and `anims` with a time per frame and any number of full frames (`walk`, `run`, `idle`, `eat`, `fly`, `flyEat`, `swim`, `swimEat`, `leap`: only what the animal can do).
+2. Give it a `scale` (screen pixels per art pixel), so it is the right size next to the others.
+3. Describe what it can do in `src/game/animals.js` and add it to `ANIMAL_ORDER`.
+4. Add its name in `src/game/i18n.js`, and where scarves and crowns go in `ANCHORS` in `src/game/garden.js`.
+5. `npm run preview -- /tmp/sheet.png` to look at it, `npm test` to check it.
 
 **Quality check (optional).** The repo includes the MIT-licensed [Pixel Art Studio](https://github.com/AnastasiyaW/codex-claude-code-config) skill in `.claude/skills/pixel-art-studio` (plus a reviewer agent in `.claude/agents`) for Claude Code users. To score sprites yourself (needs Python with Pillow and numpy):
 
@@ -127,4 +147,6 @@ Translations are welcome too: copy the `en` block in `src/game/i18n.js` and add 
 
 ## License
 
-[MIT](LICENSE). All pixel art in this repo is original and under the same license.
+[MIT](LICENSE), code and pixel art alike: use it, change it, share it, also commercially.
+
+Most of the art is original. The dog's body and the walking, running, idling and grazing frames of the fox, horse and rabbit are adapted from CC0 (public domain) art by ScratchIO ([horse](https://opengameart.org/content/animated-horse), [wild animals](https://opengameart.org/content/animated-wild-animals)); thank you!

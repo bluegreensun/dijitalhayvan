@@ -10,12 +10,13 @@ import { createImage } from './png.js';
 const out = process.argv[2] || 'sprite-export';
 mkdirSync(out, { recursive: true });
 for (const [name, sprite] of Object.entries(SPRITES)) {
-  for (const frame of ['base', 'step', 'flap']) {
-    if (frame !== 'base' && !sprite[frame]) continue;
+  const anims = Object.entries(sprite.anims || {}).flatMap(([a, { frames }]) => frames.map((_, i) => `${a}:${i}`));
+  for (const frame of ['base', 'step', 'flap', ...anims]) {
+    if (['step', 'flap'].includes(frame) && !sprite[frame]) continue;
     const { w, h, px } = framePixels(sprite, frame);
     const img = createImage(w, h); // transparent
     for (const p of px) img.fillRect(p.x, p.y, 1, 1, p.color);
-    writeFileSync(join(out, `${name}-${frame}.png`), img.toPNG());
+    writeFileSync(join(out, `${name}-${frame.replace(':', '')}.png`), img.toPNG());
   }
 }
 console.log('wrote', out);

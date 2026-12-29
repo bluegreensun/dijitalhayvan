@@ -7,12 +7,15 @@ import { tutorialAdvance, tutorialStep } from '../game/tutorial.js';
 import { decay, feed, cheer, isSad, RESTING_FACTOR } from '../game/needs.js';
 import { addBondTime, addCare, bondLevel, today } from '../game/bond.js';
 import { VOICES, EFFECTS, SAD_PITCH } from '../game/sounds.js';
+import { animFrame, animLength, spriteScale } from '../game/sprite.js';
 import { drawSprite } from './pixels.js';
 import { play, unlockAudio } from './sound.js';
 import { nightness, seasonOf } from '../game/sky.js';
+import { createGarden, drawAccessory, drawTatreezBand, GAZA_GRASS, GAZA_WATER, GAZA_FALLING } from './garden.js';
+import { accessoryAllowed } from '../game/garden.js';
 
 const SCALE = 4; // ground, particles and items
-const PET_SCALE = 3; // the animals (their sprites are bigger, ~24 px)
+const PET_SCALE = 3; // animals without a `scale` of their own (see sprites/animals.js)
 const MAX_FOOD = 3;
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
@@ -25,7 +28,11 @@ const world = createWorld(innerWidth, innerHeight, save.mode, PET_SCALE);
 let pet = P.createPet(save.active, world, innerWidth * 0.75);
 const particles = [];
 let clock = 0;
+let lastState = ''; // to start the eat and idle animations at their first frame
+let eatFrom = 0;
+let idleFrom = 0;
 let barsFor = 0; // seconds to keep the need bars visible
+const gaza = () => save.theme === 'gaza';
 
 // ---- sizing ---------------------------------------------------------------
 function resize() {
@@ -58,6 +65,7 @@ function growBond(next) {
   if (after <= before) return;
   levelShown = after;
   levelUpFor = 4;
+  if (gaza() && world.mode === 'grass') garden.bloom(pet.x + pet.facing * -40);
   for (let i = 0; i < 5; i++) spawn({ item: 'heart', x: pet.x + rand(-30, 30), y: pet.y - pet.h - rand(0, 20), vy: rand(-60, -30), life: 1.6, scale: 3 });
   saveNow();
 }
@@ -69,6 +77,12 @@ const now = () => (fakeTime ? new Date(fakeTime) : new Date());
 let night = nightness(now());
 let season = seasonOf(now());
 setInterval(() => ((night = nightness(now())), (season = seasonOf(now()))), 10000);
+
+// ---- the Gaza theme's garden (see garden.js) ---------------------------------------
+const garden = createGarden(ctx, () => ({
+  save, world, groundTop: groundTop(world), season, night, now: now(),
+  menuRight: menuRect ? menuRect.x + menuRect.w : 110,
+}));
 
 // Grass colours by season: top edge, body, dark tufts and little dots (flowers, leaves).
 const GRASS = {
@@ -89,7 +103,7 @@ const FALLING = {
 };
 let fallT = 0;
 function updateFalling(dt) {
-  const f = FALLING[season];
+  const f = gaza() ? GAZA_FALLING[season] : FALLING[season];
   if (!f || (fallT -= dt) > 0) return;
   fallT = f.every;
   const vy = rand(...f.vy);
@@ -200,6 +214,13 @@ api.on('cmd', ({ type, value }) => {
     sfx(VOICES[pet.kind]); // say hello so you know it works
   }
   if (type === 'mode' && canChangeMode(pet.kind)) setMode(value);
+  if (type === 'theme') save.theme = value === 'gaza' ? 'gaza' : 'original';
+  if (type === 'garden' && value && typeof value.key === 'string' && value.key in save.garden) save.garden[value.key] = !!value.on;
+  if (type === 'accessory') {
+    save.accessories = { ...save.accessories };
+    if (!value || value === 'none') delete save.accessories[save.active];
+    else if (accessoryAllowed(value, bondLevel(needs().bond))) save.accessories[save.active] = value;
+  }
   saveNow();
 });
 
@@ -237,6 +258,7 @@ function sendHit() {
   if (menuRect) rects.push(menuRect);
   const b = world.ball;
   if (b) rects.push({ x: b.x - BALL_R - 6, y: b.y - BALL_R * 2 - 6, w: BALL_R * 2 + 12, h: BALL_R * 2 + 12 });
+  if (gaza()) rects.push(...garden.hitRects()); // small, and only while a dove is on the grass
   const hit = { rects: rects.map((r) => ({ x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) })), hold: !!mouse.down || mouse.dragging };
   const key = JSON.stringify(hit);
   if (key !== lastHit) (lastHit = key), api.send('stage:hit', hit);
@@ -245,7 +267,7 @@ function sendHit() {
 function updateMouseCapture() {
   const { x, y } = mouse;
   sendHit();
-  document.body.classList.toggle('hover', (overPet(x, y) || overBall(x, y) || overMenuButton(x, y)) && !mouse.dragging);
+  document.body.classList.toggle('hover', (overPet(x, y) || overBall(x, y) || overMenuButton(x, y) || (gaza() && garden.overDove(x, y))) && !mouse.dragging);
   document.body.classList.toggle('pick', !overPet(x, y) && overGround(x, y) && !mouse.dragging);
   document.body.classList.toggle('grab', mouse.dragging);
 }
@@ -279,9 +301,11 @@ addEventListener('pointerdown', (e) => {
   if (menuPress) return; // opens on release, so a stray press never pops the menu up
   mouse.ball = !overPet(e.clientX, e.clientY) && overBall(e.clientX, e.clientY);
   if (!overPet(e.clientX, e.clientY) && !mouse.ball) {
+    if (gaza() && garden.clickDove(e.clientX, e.clientY)) return; // it flies off, gently
     if (overGround(e.clientX, e.clientY)) {
       P.commandGoTo(pet, world, e.clientX);
       burst(e.clientX, groundTop(world), world.mode === 'water' ? '#9fd3f5' : '#3f8f3a', 5, 50);
+      garden.clickGround(e.clientX, burst);
       tutorial('ground');
     }
     return;
@@ -405,6 +429,7 @@ function step(now) {
   updateFoods(world, dt);
   updateBall(world, dt);
   updateFalling(dt);
+  if (gaza()) garden.update(dt, { pet, joyful });
   for (const ev of P.update(pet, world, dt, { sad, manual: controlling, joyful, night })) {
     if (ev.type === 'ate') {
       tutorial('feed');
@@ -425,6 +450,12 @@ function step(now) {
     }
     if (ev.type === 'splash') burst(ev.x, groundTop(world), '#9fd3f5', 16, 160), sfx(EFFECTS.splash);
     if (ev.type === 'land') burst(ev.x, pet.y, '#c9b28f', 6, 70), sfx(EFFECTS.land);
+  }
+
+  if (pet.state !== lastState) {
+    if (pet.state === 'eat') eatFrom = clock;
+    if (pet.state === 'idle') idleFrom = clock;
+    lastState = pet.state;
   }
 
   // chewing noises while eating
@@ -465,7 +496,7 @@ function drawGround() {
   const top = groundTop(world);
   const W = world.width;
   if (world.mode === 'grass') {
-    const g = GRASS[season];
+    const g = (gaza() ? GAZA_GRASS : GRASS)[season];
     ctx.fillStyle = g.body;
     ctx.fillRect(0, top + 4, W, world.height - top);
     ctx.fillStyle = g.top;
@@ -487,7 +518,7 @@ function drawGround() {
       }
     }
   } else {
-    const w = season === 'winter' ? WATER.winter : WATER.other;
+    const w = gaza() ? GAZA_WATER : season === 'winter' ? WATER.winter : WATER.other;
     ctx.fillStyle = w.body;
     ctx.fillRect(0, top, W, world.height - top);
     ctx.fillStyle = w.deep;
@@ -523,9 +554,9 @@ function drawNight() {
 function drawWaterFront() {
   if (world.mode !== 'water') return;
   const top = groundTop(world);
-  ctx.fillStyle = 'rgba(40, 115, 200, 0.35)';
+  ctx.fillStyle = gaza() ? GAZA_WATER.front : 'rgba(40, 115, 200, 0.35)';
   ctx.fillRect(0, top + 4, world.width, world.height - top);
-  ctx.fillStyle = season === 'winter' ? WATER.winter.foam : WATER.other.foam;
+  ctx.fillStyle = gaza() ? GAZA_WATER.foam : season === 'winter' ? WATER.winter.foam : WATER.other.foam;
   for (let x = 0; x < world.width; x += 8) {
     const up = Math.sin(x * 0.04 + clock * 2.5) > 0.3;
     ctx.fillRect(x, top + (up ? 0 : 4), 8, 4);
@@ -537,8 +568,52 @@ function drawWaterFront() {
   }
 }
 
+/** Detailed animals (with `anims`): the same moods as petFrame below, with many more frames. */
+const IDLE_REST = 7; // seconds standing still between two rounds of the idle animation
+function detailedFrame(sprite, flip) {
+  const px = spriteScale(sprite, PET_SCALE);
+  const { fly, swim, leap } = sprite.anims;
+  const pose = (frame, bob = 0) => ({ sprite, frame, flip, legless: false, bob });
+  if (pet.state === 'falling') {
+    if (leap) {
+      // nose up while rising, down while diving; as low as the usual frames reach
+      const i = Math.max(0, Math.min(4, Math.round(2 + pet.vy / 260)));
+      return pose(`leap:${i}`, ((leap.frames[i].length - sprite.base.length) / 2) * px);
+    }
+    if (fly) return pose(animFrame(sprite, 'fly', clock * 2)); // a dropped bird flaps in a hurry
+    if (swim && !sprite.anims.walk) return pose(animFrame(sprite, 'swim', clock * 2)); // a fish out of water
+  }
+  if (fly && pet.loco === 'fly' && pet.state !== 'sleep' && pet.state !== 'dragged') {
+    const hover = pet.state === 'move' ? 0 : Math.round(Math.sin(clock * 5) * 2);
+    if (pet.state === 'eat' && sprite.anims.flyEat) return pose(animFrame(sprite, 'flyEat', clock - eatFrom), hover);
+    return pose(animFrame(sprite, 'fly', clock), hover);
+  }
+  if (swim && pet.loco === 'swim') {
+    const deep = sprite.anims.walk ? 4 * px : 0; // land poses on the water: feet under the surface
+    if (pet.state === 'eat') return pose(animFrame(sprite, 'swimEat', clock - eatFrom));
+    if (pet.state === 'move') return pose(animFrame(sprite, 'swim', clock * (pet.fast ? 2 : 1)));
+    if (pet.state === 'idle') return pet.happy > 0 ? pose('happy', deep) : pose(animFrame(sprite, 'swim', clock * 0.6));
+    if (pet.state === 'yawn') return pose('yawn', deep);
+    if (pet.state === 'refuse') return pose('blink', deep);
+  }
+  if (pet.state === 'move') return pose(animFrame(sprite, pet.fast ? 'run' : 'walk', clock));
+  if (pet.state === 'eat') return pose(animFrame(sprite, 'eat', clock - eatFrom));
+  if (pet.state === 'sleep') return pose('sleep', (Math.floor(clock / 0.8) % 2) * px);
+  if (pet.state === 'refuse') return pose('blink');
+  if (pet.state === 'yawn') return pose('yawn');
+  if (pet.state !== 'idle') return pose('base');
+  if (pet.happy > 0) return pose('happy', -Math.round(Math.abs(Math.sin(pet.happy * Math.PI * 2.5)) * 5) * px);
+  const round = animLength(sprite, 'idle');
+  const t = (clock - idleFrom - 1) % (IDLE_REST + round);
+  // only when there is time to finish it, so the head never jumps back up
+  if (t >= 0 && t < round && t + pet.timer >= round) return pose(animFrame(sprite, 'idle', t));
+  return pose(clock % 3.7 < 0.14 ? 'blink' : 'base');
+}
+
 function petFrame() {
   const sprite = SPRITES[pet.kind];
+  if (sprite.anims) return detailedFrame(sprite, pet.facing < 0);
+  const px = spriteScale(sprite, PET_SCALE);
   const moving = pet.state === 'move';
   const flip = pet.facing < 0;
   let legless = pet.loco === 'fly' || (pet.loco === 'swim' && ANIMALS[pet.kind].habitat !== 'water');
@@ -547,7 +622,7 @@ function petFrame() {
   if (pet.loco === 'fly' && pet.state !== 'sleep') {
     frame = Math.floor(clock / 0.1) % 2 ? (sprite.flap ? 'flap' : 'step') : 'base';
     if (pet.state === 'eat' && sprite.eat && frame === 'base') frame = 'eat'; // hovering and nibbling
-    if (!moving) bob = Math.round(Math.sin(clock * 5) * 1) * PET_SCALE;
+    if (!moving) bob = Math.round(Math.sin(clock * 5) * 1) * px;
   } else if (pet.state === 'falling' && ANIMALS[pet.kind].canFly) {
     frame = Math.floor(clock / 0.06) % 2 ? 'flap' : 'base';
   } else if (moving || (pet.loco === 'swim' && pet.state === 'idle')) {
@@ -556,26 +631,26 @@ function petFrame() {
   } else if (pet.state === 'eat') {
     const chew = Math.floor(clock / 0.15) % 2;
     if (sprite.eat) frame = chew ? 'eat' : 'base';
-    bob = chew * PET_SCALE;
+    bob = chew * px;
   } else if (pet.state === 'sleep') {
     frame = 'sleep'; // lying down, eyes shut
     legless = false; // the sleep pose already tucks the legs in
-    bob = (Math.floor(clock / 0.8) % 2) * PET_SCALE;
+    bob = (Math.floor(clock / 0.8) % 2) * px;
   } else if (pet.state === 'refuse') {
     frame = 'blink'; // "hmph", eyes shut, head shaking
   } else if (pet.state === 'yawn') {
     frame = 'yawn';
-    bob = -Math.round(Math.sin((pet.timer / 1.6) * Math.PI) * 2) * PET_SCALE; // stretch up a little
+    bob = -Math.round(Math.sin((pet.timer / 1.6) * Math.PI) * 2) * px; // stretch up a little
   } else if (pet.happy > 0 && pet.state === 'idle') {
     frame = 'happy';
-    if (pet.loco === 'walk') bob = -Math.round(Math.abs(Math.sin(pet.happy * Math.PI * 2.5)) * 4) * PET_SCALE; // happy hops
+    if (pet.loco === 'walk') bob = -Math.round(Math.abs(Math.sin(pet.happy * Math.PI * 2.5)) * 4) * px; // happy hops
   } else if (pet.state === 'idle' && pet.loco !== 'fly' && clock % 3.7 < 0.14) {
     frame = 'blink';
   }
   // rabbits and frogs move in little hops
   if (moving && ANIMALS[pet.kind].hop && pet.loco === 'walk') {
     const phase = (clock / (pet.fast ? 0.3 : 0.45)) % 1;
-    bob = -Math.round(Math.sin(phase * Math.PI) * (pet.fast ? 5 : 3)) * PET_SCALE;
+    bob = -Math.round(Math.sin(phase * Math.PI) * (pet.fast ? 5 : 3)) * px;
     frame = phase < 0.5 ? 'step' : 'base';
   }
   return { sprite, frame, flip, legless, bob };
@@ -599,6 +674,7 @@ function drawMenuButton() {
   ctx.fillStyle = '#2a2320';
   ctx.textBaseline = 'middle';
   ctx.fillText(label, x + 8, y + h / 2 + 1);
+  if (gaza()) drawTatreezBand(ctx, x, y + h - 5, w, 1); // a thin line of cross-stitch
   menuRect = { x: x - 2, y: y - 2, w: w + 7, h: h + 7 };
 }
 
@@ -664,6 +740,7 @@ function drawBars() {
 function draw() {
   ctx.clearRect(0, 0, world.width, world.height);
   drawGround();
+  if (gaza()) garden.drawBack();
 
   for (const f of world.foods) drawSprite(ctx, ITEMS[f.kind], { x: f.x, y: f.y, scale: 3 });
   if (world.ball) drawSprite(ctx, ITEMS.ball, { x: world.ball.x, y: world.ball.y, scale: 3 });
@@ -671,10 +748,16 @@ function draw() {
   const f = petFrame();
   // shaking: a sad pet wriggles when held, and every pet shakes its head to say no
   const wriggle = (pet.state === 'dragged' && isSad(needs())) || pet.state === 'refuse';
+  const petScale = spriteScale(f.sprite, PET_SCALE);
   const shake = wriggle ? Math.round(Math.sin(clock * 40) * 1.5) * PET_SCALE : 0;
-  drawSprite(ctx, f.sprite, { x: pet.x + shake, y: pet.y + f.bob, scale: PET_SCALE, frame: f.frame, flip: f.flip, legless: f.legless });
+  drawSprite(ctx, f.sprite, { x: pet.x + shake, y: pet.y + f.bob, scale: petScale, frame: f.frame, flip: f.flip, legless: f.legless });
+  const accessory = save.accessories?.[pet.kind];
+  if (accessory && accessoryAllowed(accessory, bondLevel(needs().bond))) {
+    drawAccessory(ctx, pet.kind, accessory, { ...f, x: pet.x + shake, y: pet.y + f.bob, scale: petScale });
+  }
 
   drawWaterFront();
+  if (gaza()) garden.drawFront();
 
   if (pet.bubble) {
     // above the need bars when they show, so the two never overlap
@@ -700,6 +783,7 @@ function draw() {
     drawSprite(ctx, ITEMS.yarn, { x: cursor.x, y: foodRestY(world), scale: 3 });
   }
   drawNight(); // before the speech bubbles and bars, which stay easy to read
+  if (gaza()) garden.drawLight();
 
   const step = tutorialStep(save.tutorial);
   skipRect = null;
@@ -713,6 +797,6 @@ function draw() {
 // Handy from the dev tools console (and used by the DH_SNAPSHOT dev helper).
 window.__dh = {
   setTime: (t) => ((fakeTime = t), (night = nightness(now())), (season = seasonOf(now()))),
-  select, feedPet, throwBall, growBond, setMode, get pet() { return pet; }, get save() { return save; }, P, world };
+  select, feedPet, throwBall, growBond, setMode, garden, get pet() { return pet; }, get save() { return save; }, P, world };
 
 requestAnimationFrame(tick);

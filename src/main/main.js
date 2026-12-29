@@ -8,6 +8,7 @@ import { isOpenAtLogin, setOpenAtLogin, startedAtLogin } from './login.js';
 import { normalize } from '../game/save.js';
 import { createTray } from './tray.js';
 import { stringsFor } from '../game/i18n.js';
+import { x11Args } from './platform.js';
 import { updateFrom } from '../game/version.js';
 import { tutorialStep } from '../game/tutorial.js';
 
@@ -21,6 +22,14 @@ let save = null;
 let trayCtl = null;
 let strings = null;
 let ignoring = null;
+
+// The window system is picked before this file runs, so changing it takes a restart.
+const x11 = x11Args(process);
+if (x11) {
+  app.relaunch({ args: x11, execPath: process.env.APPIMAGE || process.execPath });
+  app.exit(0);
+  process.exit(0);
+}
 
 // A second copy just asks the first one to show its menu (see 'second-instance') and stops here.
 if (!app.requestSingleInstanceLock()) {
@@ -247,7 +256,7 @@ ipcMain.on('stage:hit', (_e, next) => {
 ipcMain.on('stage:save', (_e, raw) => {
   if (!raw || typeof raw !== 'object') return;
   const next = normalize(raw); // whatever the page sends, only a valid save is kept
-  const menuChanged = next.active !== save.active || next.mode !== save.mode || next.lang !== save.lang;
+  const menuChanged = next.active !== save.active || next.mode !== save.mode || next.lang !== save.lang || next.theme !== save.theme;
   const langChanged = next.lang !== save.lang;
   save = next;
   persistSoon();
