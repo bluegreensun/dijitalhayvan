@@ -2,7 +2,9 @@
 import { framePixels } from '../game/sprite.js';
 
 // by sprite, not by its rows: two sprites may share a shape and differ in colour
-const cache = new WeakMap();
+let cache = new WeakMap();
+/** The graphics process restarted and took the pictures with it: draw them again. */
+export const forgetSprites = () => (cache = new WeakMap());
 
 export function spriteCanvas(sprite, frame = 'base', legless = false) {
   let frames = cache.get(sprite);

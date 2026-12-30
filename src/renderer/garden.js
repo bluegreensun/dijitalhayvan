@@ -35,6 +35,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 
 /** Pixels of a sprite that catch the light: top edges (and top-left corners). */
 const rimCache = new Map();
+export const forgetRims = () => rimCache.clear();
 function rimCanvas(sprite, frame = 'base') {
   const key = `${sprite.base.join('/')}|${frame}`;
   let c = rimCache.get(key);

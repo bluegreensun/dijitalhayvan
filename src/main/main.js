@@ -108,9 +108,18 @@ function createStage(onShown = () => {}) {
         await target.webContents.executeJavaScript(process.env.DH_SNAPSHOT_MENU_JS);
         await new Promise((r) => setTimeout(r, 1200));
       }
-      const img = await target.webContents.capturePage();
-      writeFileSync(process.env.DH_SNAPSHOT, img.toPNG());
-      app.quit();
+      // a virtual display may drop its GPU process mid-picture: try again, but never hang
+      for (let left = 5; left > 0; left--) {
+        try {
+          const img = await target.webContents.capturePage();
+          writeFileSync(process.env.DH_SNAPSHOT, img.toPNG());
+          return app.quit();
+        } catch (e) {
+          console.error('snapshot failed:', e.message);
+          await new Promise((r) => setTimeout(r, 3000));
+        }
+      }
+      app.exit(1);
     });
   }
 }
@@ -301,6 +310,15 @@ app.whenReady().then(() => {
   });
   globalShortcut.register(CONTROL_SHORTCUT, () => setControl(!controlling));
   if (save.follow) setFollow(true);
+
+  // the graphics process restarted: give it a moment, then have both windows draw everything again
+  app.on('child-process-gone', (_e, { type }) => {
+    if (type !== 'GPU') return;
+    setTimeout(() => {
+      command('redraw');
+      if (menu && !menu.isDestroyed()) menu.webContents.reload();
+    }, 1500);
+  });
 
   // the computer goes to sleep: a running session pauses right away
   powerMonitor.on('suspend', () => command('focus', { do: 'sleep' }));

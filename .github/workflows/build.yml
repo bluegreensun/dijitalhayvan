@@ -30,6 +30,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - name: Start the app
+        timeout-minutes: 5
         run: |
           start() { if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a npx electron . --no-sandbox; else npx electron .; fi; }
           DH_SNAPSHOT=strip.png start

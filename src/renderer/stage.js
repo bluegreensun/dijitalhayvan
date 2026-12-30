@@ -8,10 +8,10 @@ import { decay, feed, cheer, isSad, RESTING_FACTOR } from '../game/needs.js';
 import { addBondTime, addCare, bondLevel, today } from '../game/bond.js';
 import { VOICES, EFFECTS, SAD_PITCH } from '../game/sounds.js';
 import { animFrame, animLength, spriteScale } from '../game/sprite.js';
-import { drawSprite } from './pixels.js';
+import { drawSprite, forgetSprites } from './pixels.js';
 import { play, unlockAudio } from './sound.js';
 import { nightness, seasonOf } from '../game/sky.js';
-import { createGarden, drawAccessory, drawTatreezBand, GAZA_GRASS, GAZA_WATER, GAZA_FALLING } from './garden.js';
+import { createGarden, drawAccessory, drawTatreezBand, GAZA_GRASS, GAZA_WATER, GAZA_FALLING, forgetRims } from './garden.js';
 import { accessoryAllowed } from '../game/garden.js';
 import * as F from '../game/focus.js';
 import { grown, nextGrowth, SHAPES, starsNeeded } from '../game/heavens.js';
@@ -50,6 +50,13 @@ function resize() {
   pet.x = Math.min(pet.x, world.width - pet.w / 2);
 }
 addEventListener('resize', resize);
+/** The graphics process can restart (driver update, waking up): the canvas loses its scale, cached pictures go empty. */
+function redrawAll() {
+  forgetSprites();
+  forgetRims();
+  resize();
+}
+canvas.addEventListener('contextrestored', redrawAll);
 resize();
 
 // ---- saving -----------------------------------------------------------------
@@ -275,6 +282,7 @@ api.on('strings', (s) => (strings = s));
 
 api.on('select', select);
 api.on('cmd', ({ type, value }) => {
+  if (type === 'redraw') return redrawAll();
   if (type === 'beat') return beat(); // from the app, because a hidden page's own timers run late
   if (['focus', 'task', 'shop', 'sky'].includes(type)) return workAction(type, value), saveNow();
   barsFor = 2;
